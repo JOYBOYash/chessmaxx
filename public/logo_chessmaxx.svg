@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="cm-crown-white" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EAF3E4" />
+    </linearGradient>
+    <g id="cm-mark">
+      <!-- Symmetrical floating 3-point crown cradling the pawn head -->
+      <path
+        d="M60 11
+           C61.8 11 63.4 11.7 64.6 12.9
+           L78.4 26.8
+           L89.6 22.8
+           C92.8 21.6 95.8 24.8 94.3 27.9
+           L84.4 48.2
+           C83.5 50.1 80.7 50.1 79.8 48.1
+           C76.2 39.6 69.2 33.4 60 33.4
+           C50.8 33.4 43.8 39.6 40.2 48.1
+           C39.3 50.1 36.5 50.1 35.6 48.2
+           L25.7 27.9
+           C24.2 24.8 27.2 21.6 30.4 22.8
+           L41.6 26.8
+           L55.4 12.9
+           C56.6 11.7 58.2 11 60 11 Z"
+      />
+      <!-- Clean spherical pawn head -->
+      <circle cx="60" cy="51.5" r="13.5" />
+      <!-- Crisp symmetrical rounded collar bar -->
+      <path
+        d="M31 66.5
+           L89 66.5
+           C91.2 66.5 93 68.3 93 70.5
+           L93 71.2
+           C93 77.7 87.7 83 81.2 83
+           L38.8 83
+           C32.3 83 27 77.7 27 71.2
+           L27 70.5
+           C27 68.3 28.8 66.5 31 66.5 Z"
+      />
+      <!-- Stout symmetrical stem + flared dome base -->
+      <path
+        d="M46.5 81
+           L73.5 81
+           L73.5 90.2
+           C84.2 91.8 92.8 98.4 95.8 106.2
+           C96.7 108.5 95 111 92.5 111
+           L27.5 111
+           C25 111 23.3 108.5 24.2 106.2
+           C27.2 98.4 35.8 91.8 46.5 90.2
+           Z"
+      />
+    </g>
+  </defs>
+
+  <!-- Subtle crisp depth shadow beneath mark -->
+  <use href="#cm-mark" transform="translate(0, 3.2)" fill="#184700" opacity="0.22" />
+  <!-- Razor-sharp symmetrical white logo mark -->
+  <use href="#cm-mark" fill="url(#cm-crown-white)" />
+</svg>
