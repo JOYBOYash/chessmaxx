@@ -2,31 +2,54 @@ import type { MoveGrade } from './utils/moveEvaluator';
 
 /**
  * Hybrid audio engine for Chess Maxx:
- * 1. Automatically plays real MP3 files if placed in `public/sounds/<name>.mp3`
- * 2. Gracefully falls back to crisp synthesized Web Audio foley
+ * 1. Preloads and plays the real MP3 files from `public/sounds/`
+ *    (supports multiple variants such as `blunder`/`blunder2` and `check1`/`check2`)
+ * 2. Gracefully falls back to synthesized Web Audio foley if a file is unavailable
  */
 
 export type SoundKey =
+  | 'click'
   | 'move'
   | 'capture'
   | 'castle'
   | 'check'
   | 'promote'
   | 'game-start'
-  | 'game-over'
+  | 'victory'
+  | 'defeat'
   | 'draw'
   | 'undo'
   | 'best'
   | 'excellent'
-  | 'good'
   | 'miss'
   | 'blunder';
 
+const SOUND_FILES: Record<SoundKey, string[]> = {
+  click: ['/sounds/good.mp3'],
+  move: ['/sounds/move.mp3'],
+  capture: ['/sounds/capture.mp3'],
+  castle: ['/sounds/castle.mp3'],
+  check: ['/sounds/check1.mp3', '/sounds/check2.mp3'],
+  promote: ['/sounds/promote.mp3'],
+  'game-start': ['/sounds/game-start.mp3'],
+  victory: ['/sounds/victory.mp3'],
+  defeat: ['/sounds/defeat.mp3'],
+  draw: [],
+  undo: ['/sounds/undo.mp3'],
+  best: ['/sounds/best.mp3'],
+  excellent: ['/sounds/excellent.mp3'],
+  miss: ['/sounds/miss.mp3'],
+  blunder: ['/sounds/blunder.mp3', '/sounds/blunder2.mp3'],
+};
+
 let audioCtx: AudioContext | null = null;
 let muted = false;
+let preloadStarted = false;
 
-const externalAvailability = new Map<SoundKey, 'unknown' | 'available' | 'missing'>();
-const audioBuffers = new Map<SoundKey, AudioBuffer>();
+const rawBufferCache = new Map<string, ArrayBuffer>();
+const decodedCache = new Map<string, AudioBuffer>();
+const missingFiles = new Set<string>();
+const lastVariantIndex = new Map<SoundKey, number>();
 
 function getCtx(): AudioContext | null {
   if (muted) return null;
@@ -52,19 +75,39 @@ export function isSoundMuted(): boolean {
   return muted;
 }
 
-function tryPlayExternal(key: SoundKey, volume = 0.8): boolean {
-  if (muted) return true;
-  const status = externalAvailability.get(key) ?? 'unknown';
-  if (status === 'missing') return false;
+function fetchFileBytes(url: string): Promise<ArrayBuffer | null> {
+  if (missingFiles.has(url)) return Promise.resolve(null);
+  const existing = rawBufferCache.get(url);
+  if (existing) return Promise.resolve(existing);
 
+  return fetch(url)
+    .then((res) => {
+      const ct = res.headers.get('content-type') ?? '';
+      if (!res.ok || ct.includes('text/html')) {
+        missingFiles.add(url);
+        return null;
+      }
+      return res.arrayBuffer();
+    })
+    .then((bytes) => {
+      if (bytes) rawBufferCache.set(url, bytes);
+      return bytes;
+    })
+    .catch(() => {
+      missingFiles.add(url);
+      return null;
+    });
+}
+
+async function decodeAndPlay(url: string, volume: number): Promise<boolean> {
   const ctx = getCtx();
   if (!ctx) return false;
 
-  const cached = audioBuffers.get(key);
-  if (cached) {
+  const ready = decodedCache.get(url);
+  if (ready) {
     const src = ctx.createBufferSource();
     const gain = ctx.createGain();
-    src.buffer = cached;
+    src.buffer = ready;
     gain.gain.value = volume;
     src.connect(gain);
     gain.connect(ctx.destination);
@@ -72,28 +115,73 @@ function tryPlayExternal(key: SoundKey, volume = 0.8): boolean {
     return true;
   }
 
-  if (status === 'unknown') {
-    externalAvailability.set(key, 'missing');
-    fetch(`/sounds/${key}.mp3`)
-      .then((res) => {
-        const ct = res.headers.get('content-type') ?? '';
-        if (!res.ok || ct.includes('text/html')) return null;
-        return res.arrayBuffer();
-      })
-      .then((buf) => {
-        if (!buf) return;
-        return ctx.decodeAudioData(buf);
-      })
-      .then((decoded) => {
-        if (!decoded) return;
-        audioBuffers.set(key, decoded);
-        externalAvailability.set(key, 'available');
-      })
-      .catch(() => {
-        externalAvailability.set(key, 'missing');
-      });
+  const bytes = await fetchFileBytes(url);
+  if (!bytes || muted) return false;
+  try {
+    const decoded = await ctx.decodeAudioData(bytes.slice(0));
+    decodedCache.set(url, decoded);
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = decoded;
+    gain.gain.value = volume;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    return true;
+  } catch {
+    missingFiles.add(url);
+    return false;
   }
-  return false;
+}
+
+/**
+ * Eagerly preloads every mapped MP3 in `public/sounds/` so even the very first
+ * move, blunder, victory, or defeat plays with zero lag or fallback blip.
+ */
+export function preloadSounds(): void {
+  if (preloadStarted || typeof window === 'undefined') return;
+  preloadStarted = true;
+  const urls = new Set<string>();
+  Object.values(SOUND_FILES).forEach((list) => list.forEach((u) => urls.add(u)));
+  urls.forEach((url) => {
+    void fetchFileBytes(url);
+  });
+}
+
+function pickUrl(key: SoundKey): string | null {
+  const list = SOUND_FILES[key].filter((u) => !missingFiles.has(u));
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0];
+
+  // Alternate cleanly between variants (e.g. blunder/blunder2, check1/check2)
+  const prev = lastVariantIndex.get(key) ?? -1;
+  const idx = (prev + 1) % list.length;
+  lastVariantIndex.set(key, idx);
+  return list[idx];
+}
+
+function tryPlayExternal(key: SoundKey, volume = 0.8): boolean {
+  if (muted) return true;
+  const url = pickUrl(key);
+  if (!url) return false;
+
+  const ready = decodedCache.get(url);
+  if (ready) {
+    const ctx = getCtx();
+    if (!ctx) return false;
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = ready;
+    gain.gain.value = volume;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    return true;
+  }
+
+  // Decode + play immediately once ready (avoids firing synth blip over preloaded MP3)
+  void decodeAndPlay(url, volume);
+  return true;
 }
 
 function playTone(
@@ -151,8 +239,15 @@ function playWoodClick(ctx: AudioContext, freq: number, gainPeak: number, durati
   src.start(now);
 }
 
+export function playClickSound() {
+  if (tryPlayExternal('click', 0.45)) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  playTone(ctx, 560, 640, 0.055, 'sine', 0.07, 0);
+}
+
 export function playStartSound() {
-  if (tryPlayExternal('game-start', 0.7)) return;
+  if (tryPlayExternal('game-start', 0.72)) return;
   const ctx = getCtx();
   if (!ctx) return;
   playTone(ctx, 440, 440, 0.09, 'triangle', 0.11, 0);
@@ -161,7 +256,7 @@ export function playStartSound() {
 }
 
 export function playMoveSound() {
-  if (tryPlayExternal('move', 0.75)) return;
+  if (tryPlayExternal('move', 0.78)) return;
   const ctx = getCtx();
   if (!ctx) return;
   playWoodClick(ctx, 980, 0.28, 0.045, 0);
@@ -178,7 +273,7 @@ export function playCaptureSound() {
 }
 
 export function playCastleSound() {
-  if (tryPlayExternal('castle', 0.8)) return;
+  if (tryPlayExternal('castle', 0.82)) return;
   const ctx = getCtx();
   if (!ctx) return;
   playWoodClick(ctx, 920, 0.24, 0.045, 0);
@@ -188,7 +283,7 @@ export function playCastleSound() {
 }
 
 export function playPromoteSound() {
-  if (tryPlayExternal('promote', 0.8)) return;
+  if (tryPlayExternal('promote', 0.82)) return;
   const ctx = getCtx();
   if (!ctx) return;
   playTone(ctx, 523.25, 523.25, 0.09, 'triangle', 0.12, 0);
@@ -208,8 +303,7 @@ export function playCheckSound() {
 
 export function playGradeStinger(grade: MoveGrade) {
   if (grade === 'best') {
-    // Heaviest euphoric ascending sparkle chord
-    if (tryPlayExternal('best', 0.78)) return;
+    if (tryPlayExternal('best', 0.8)) return;
     const ctx = getCtx();
     if (!ctx) return;
     playTone(ctx, 659.25, 659.25, 0.1, 'triangle', 0.11, 0.04);
@@ -217,23 +311,18 @@ export function playGradeStinger(grade: MoveGrade) {
     playTone(ctx, 1174.66, 1174.66, 0.16, 'triangle', 0.12, 0.16);
     playTone(ctx, 1318.51, 1318.51, 0.3, 'sine', 0.13, 0.21);
   } else if (grade === 'excellent') {
-    if (tryPlayExternal('excellent', 0.68)) return;
+    if (tryPlayExternal('excellent', 0.72)) return;
     const ctx = getCtx();
     if (!ctx) return;
     playTone(ctx, 587.33, 587.33, 0.09, 'triangle', 0.1, 0.05);
     playTone(ctx, 880, 880, 0.2, 'triangle', 0.11, 0.11);
-  } else if (grade === 'good') {
-    if (tryPlayExternal('good', 0.55)) return;
-    const ctx = getCtx();
-    if (!ctx) return;
-    playTone(ctx, 523.25, 587.33, 0.11, 'sine', 0.08, 0.04);
   } else if (grade === 'miss') {
-    if (tryPlayExternal('miss', 0.65)) return;
+    if (tryPlayExternal('miss', 0.68)) return;
     const ctx = getCtx();
     if (!ctx) return;
     playTone(ctx, 340, 265, 0.15, 'triangle', 0.11, 0.05);
   } else if (grade === 'blunder') {
-    if (tryPlayExternal('blunder', 0.72)) return;
+    if (tryPlayExternal('blunder', 0.78)) return;
     const ctx = getCtx();
     if (!ctx) return;
     playTone(ctx, 220, 170, 0.15, 'sawtooth', 0.07, 0.04);
@@ -241,8 +330,8 @@ export function playGradeStinger(grade: MoveGrade) {
   }
 }
 
-export function playGameOverSound(isDraw: boolean) {
-  if (isDraw) {
+export function playGameOverSound(outcome: 'victory' | 'defeat' | 'draw') {
+  if (outcome === 'draw') {
     if (tryPlayExternal('draw', 0.8)) return;
     const ctx = getCtx();
     if (!ctx) return;
@@ -250,7 +339,15 @@ export function playGameOverSound(isDraw: boolean) {
     playTone(ctx, 392, 392, 0.24, 'triangle', 0.12, 0.12);
     return;
   }
-  if (tryPlayExternal('game-over', 0.85)) return;
+  if (outcome === 'defeat') {
+    if (tryPlayExternal('defeat', 0.85)) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    playTone(ctx, 220, 130, 0.28, 'triangle', 0.14, 0);
+    playTone(ctx, 165, 92, 0.42, 'triangle', 0.15, 0.18);
+    return;
+  }
+  if (tryPlayExternal('victory', 0.85)) return;
   const ctx = getCtx();
   if (!ctx) return;
   const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -260,7 +357,7 @@ export function playGameOverSound(isDraw: boolean) {
 }
 
 export function playUndoSound() {
-  if (tryPlayExternal('undo', 0.65)) return;
+  if (tryPlayExternal('undo', 0.68)) return;
   const ctx = getCtx();
   if (!ctx) return;
   playTone(ctx, 390, 230, 0.075, 'sine', 0.12, 0);

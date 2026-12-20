@@ -1,5 +1,4 @@
 import React from 'react';
-import { ActionButton } from './ActionButton';
 import {
   EFFECT_META,
   isEndEffectKey,
@@ -8,6 +7,7 @@ import {
   type FxConfig,
   type MoveEffectConfig,
 } from '../utils/fxConfig';
+import { ActionButton } from './ActionButton';
 
 interface SliderRowProps {
   label: string;
@@ -45,13 +45,55 @@ const SliderRow: React.FC<SliderRowProps> = ({
   </label>
 );
 
+export const EffectActionIcons: React.FC<{
+  effectKey: EffectKey;
+  onResetEffect: (key: EffectKey) => void;
+  onPreview?: (key: EffectKey) => void;
+}> = ({ effectKey, onResetEffect, onPreview }) => {
+  const meta = EFFECT_META[effectKey];
+  return (
+    <div className="fx-toolbar-icons">
+      <ActionButton
+        className="fx-icon-btn fx-icon-reset"
+        aria-label={`Reset ${meta.name}`}
+        title={`Reset ${meta.name}`}
+        confirm={{
+          title: `Reset ${meta.name}?`,
+          message: 'Back to default look.',
+          confirmLabel: 'Reset',
+          variant: 'red',
+        }}
+        onAction={() => onResetEffect(effectKey)}
+      >
+        <svg viewBox="0 0 24 24" className="fx-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </ActionButton>
+      {onPreview && (
+        <button
+          type="button"
+          className="fx-icon-btn fx-icon-preview"
+          aria-label={`Preview ${meta.name}`}
+          title={`Preview ${meta.name}`}
+          onClick={() => onPreview(effectKey)}
+        >
+          <svg viewBox="0 0 24 24" className="fx-btn-svg" fill="currentColor" aria-hidden="true">
+            <path d="M7.5 5.2v13.6c0 1.1 1.2 1.8 2.1 1.2l10.2-6.8c.8-.5.8-1.8 0-2.4L9.6 4c-.9-.6-2.1 0-2.1 1.2z" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+};
+
 interface EffectControlsProps {
   effectKey: EffectKey;
   config: FxConfig;
   onChange: (next: FxConfig) => void;
   onResetEffect: (key: EffectKey) => void;
   onPreview?: (key: EffectKey) => void;
-  previewLabel?: string;
+  hideToolbar?: boolean;
 }
 
 export const EffectControls: React.FC<EffectControlsProps> = ({
@@ -60,7 +102,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
   onChange,
   onResetEffect,
   onPreview,
-  previewLabel = 'Preview',
+  hideToolbar = false,
 }) => {
   const meta = EFFECT_META[effectKey];
 
@@ -102,6 +144,17 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
     const endCfg = config.ends[effectKey];
     return (
       <div className="fx-controls-stack">
+        {!hideToolbar && (
+          <div className="fx-inline-head">
+            <span className="fx-inline-title">{meta.name}</span>
+            <EffectActionIcons
+              effectKey={effectKey}
+              onResetEffect={onResetEffect}
+              onPreview={onPreview}
+            />
+          </div>
+        )}
+
         <label className="fx-text-field">
           <span className="fx-slider-label">Text</span>
           <input
@@ -115,7 +168,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
         </label>
 
         <SliderRow
-          label="Title Scale"
+          label="Size"
           value={endCfg.titleScale}
           min={0.5}
           max={1.6}
@@ -127,7 +180,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
         {effectKey === 'victory' && (
           <>
             <SliderRow
-              label="Rays Intensity"
+              label="Rays"
               value={endCfg.raysOpacity}
               min={0}
               max={2.0}
@@ -136,7 +189,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
               onChange={(v) => updateEnd('raysOpacity', v)}
             />
             <SliderRow
-              label="Spark Count"
+              label="Sparks"
               value={endCfg.sparkCount}
               min={0}
               max={80}
@@ -157,7 +210,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
         )}
 
         <SliderRow
-          label="Fade Transition"
+          label="Fade"
           value={endCfg.transitionMs}
           min={150}
           max={1200}
@@ -165,30 +218,6 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
           display={`${endCfg.transitionMs}ms`}
           onChange={(v) => updateEnd('transitionMs', Math.round(v))}
         />
-
-        <div className="fx-inline-actions">
-          <ActionButton
-            className="btn-secondary fx-small-btn"
-            confirm={{
-              title: `Reset ${meta.name}?`,
-              message: 'Restore default text and animation settings for this effect?',
-              confirmLabel: 'Reset',
-              variant: 'red',
-            }}
-            onAction={() => onResetEffect(effectKey)}
-          >
-            Reset {meta.name}
-          </ActionButton>
-          {onPreview && (
-            <button
-              type="button"
-              className={`fx-prev-btn ${meta.colorClass} fx-small-btn`}
-              onClick={() => onPreview(effectKey)}
-            >
-              {previewLabel}
-            </button>
-          )}
-        </div>
       </div>
     );
   }
@@ -196,6 +225,17 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
   const moveCfg = config.moves[effectKey];
   return (
     <div className="fx-controls-stack">
+      {!hideToolbar && (
+        <div className="fx-inline-head">
+          <span className="fx-inline-title">{meta.name}</span>
+          <EffectActionIcons
+            effectKey={effectKey}
+            onResetEffect={onResetEffect}
+            onPreview={onPreview}
+          />
+        </div>
+      )}
+
       <label className="fx-text-field">
         <span className="fx-slider-label">Text</span>
         <input
@@ -209,7 +249,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
       </label>
 
       <SliderRow
-        label="Text Scale"
+        label="Size"
         value={moveCfg.stampScale}
         min={0.5}
         max={1.8}
@@ -219,7 +259,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
       />
 
       <SliderRow
-        label="Text Height"
+        label="Height"
         value={moveCfg.stampTopPercent}
         min={6}
         max={60}
@@ -229,7 +269,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
       />
 
       <SliderRow
-        label="Screen Wash"
+        label="Glow"
         value={moveCfg.washIntensity}
         min={0}
         max={1.5}
@@ -239,7 +279,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
       />
 
       <SliderRow
-        label="Speed / Duration"
+        label="Speed"
         value={moveCfg.durationScale}
         min={0.5}
         max={2.0}
@@ -249,7 +289,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
       />
 
       <SliderRow
-        label="Camera Shake"
+        label="Shake"
         value={moveCfg.shakeScale}
         min={0}
         max={2.5}
@@ -261,7 +301,7 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
       {meta.hasSparks && (
         <>
           <SliderRow
-            label="Spark Count"
+            label="Sparks"
             value={moveCfg.sparkCount}
             min={0}
             max={80}
@@ -280,30 +320,6 @@ export const EffectControls: React.FC<EffectControlsProps> = ({
           />
         </>
       )}
-
-      <div className="fx-inline-actions">
-        <ActionButton
-          className="btn-secondary fx-small-btn"
-          confirm={{
-            title: `Reset ${meta.name}?`,
-            message: 'Restore default text and animation settings for this effect?',
-            confirmLabel: 'Reset',
-            variant: 'red',
-          }}
-          onAction={() => onResetEffect(effectKey)}
-        >
-          Reset {meta.name}
-        </ActionButton>
-        {onPreview && (
-          <button
-            type="button"
-            className={`fx-prev-btn ${meta.colorClass} fx-small-btn`}
-            onClick={() => onPreview(effectKey)}
-          >
-            {previewLabel}
-          </button>
-        )}
-      </div>
     </div>
   );
 };

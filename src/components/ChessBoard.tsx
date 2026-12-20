@@ -45,6 +45,7 @@ interface ChessBoardProps {
   checkmateSquare: Square | null;
   specialEffects?: boolean;
   moveGuidance?: boolean;
+  showPaths?: boolean;
   getLegalMoves: (square: Square) => Move[];
   onMove: (from: Square, to: Square, promotion?: PieceSymbol, wasDragged?: boolean) => boolean;
   onInteractBeforePlay?: () => void;
@@ -90,6 +91,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   checkmateSquare,
   specialEffects = true,
   moveGuidance = true,
+  showPaths = true,
   getLegalMoves,
   onMove,
   onInteractBeforePlay,
@@ -334,7 +336,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   // - over-layer (z-index: 9): seamless borderless rounded arrowhead ONLY (zero seam line)
   // Automatically separates collinear same-origin arrows (e.g. e7->e5 & e7->e6) into clean parallel lanes!
   const hintArrowItems = useMemo(() => {
-    if (!hintMoves || hintMoves.length === 0 || !isInteractive) return [];
+    if (!showPaths || !hintMoves || hintMoves.length === 0 || !isInteractive) return [];
 
     // Precompute direction vectors so we can detect collinear overlapping arrows
     const baseItems = hintMoves.map((hm, idx) => {
@@ -460,7 +462,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         diamondRx: isBest ? 5 : 4.2,
       };
     });
-  }, [hintMoves, flipped, isInteractive, pieceMap]);
+  }, [showPaths, hintMoves, flipped, isInteractive, pieceMap]);
 
   const hintKey = useMemo(
     () => hintMoves.map((h) => `${h.tier}:${h.from}-${h.to}`).join('|'),
@@ -537,8 +539,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   </span>
                 )}
 
-                {targetInfo && !targetInfo.isCapture && <span className="move-dot" />}
-                {targetInfo && targetInfo.isCapture && <span className="capture-ring" />}
+                {showPaths && targetInfo && !targetInfo.isCapture && <span className="move-dot" />}
+                {showPaths && targetInfo && targetInfo.isCapture && <span className="capture-ring" />}
 
                 {/* Pulse ripple for standout moves (Brilliant, Great, Best, Miss, Blunder) */}
                 {isLastTo && showRipple && badgeEval && (

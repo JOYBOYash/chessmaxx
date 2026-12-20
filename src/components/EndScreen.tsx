@@ -16,6 +16,14 @@ import { CrownIcon, SkullIcon, TrophyIcon } from './StatIcons';
 
 export type EndPhase = 'defeat' | 'victory' | 'draw';
 
+export interface BrawlEndSummary {
+  score: number;
+  captures: number;
+  wave: number;
+  bestScore: number;
+  isNewBest: boolean;
+}
+
 interface EndScreenProps {
   open: boolean;
   phase: EndPhase | null;
@@ -24,6 +32,7 @@ interface EndScreenProps {
   closing?: boolean;
   isPreview?: boolean;
   subtitle?: string;
+  brawlSummary?: BrawlEndSummary;
   season: SeasonConfig;
   streaks: StreakStats;
   fxConfig?: FxConfig;
@@ -41,6 +50,7 @@ export const EndScreen: React.FC<EndScreenProps> = ({
   closing = false,
   isPreview = false,
   subtitle = '',
+  brawlSummary,
   season,
   streaks,
   fxConfig = DEFAULT_FX_CONFIG,
@@ -228,16 +238,18 @@ export const EndScreen: React.FC<EndScreenProps> = ({
 
       {!isDefeat && !isVictory && <div className="end-draw-glow" aria-hidden="true" />}
 
-      {/* Pure cinematic center stage: Scores -> Title -> Kicker/Quote -> Continue -> Streak/Record */}
+      {/* Pure cinematic center stage */}
       <div className="end-center">
-        <div className="end-scores-top" aria-label={`White ${whiteScore}, Black ${blackScore}`}>
-          <span className="end-score-chip end-chip-white">
-            <span className="end-dot end-dot-white" />×{whiteScore}
-          </span>
-          <span className="end-score-chip end-chip-black">
-            <span className="end-dot end-dot-black" />×{blackScore}
-          </span>
-        </div>
+        {!brawlSummary && (
+          <div className="end-scores-top" aria-label={`White ${whiteScore}, Black ${blackScore}`}>
+            <span className="end-score-chip end-chip-white">
+              <span className="end-dot end-dot-white" />×{whiteScore}
+            </span>
+            <span className="end-score-chip end-chip-black">
+              <span className="end-dot end-dot-black" />×{blackScore}
+            </span>
+          </div>
+        )}
 
         <div className={`end-title-wrap end-title-wrap-${phase}`}>
           {isDefeat ? (
@@ -256,6 +268,38 @@ export const EndScreen: React.FC<EndScreenProps> = ({
           <p className="end-quote">{quoteData?.quote}</p>
         </div>
 
+        {brawlSummary && (
+          <div className="end-brawl-metrics-wrap">
+            {brawlSummary.isNewBest && (
+              <span className="end-new-best-pill">New Best</span>
+            )}
+            <div className="end-brawl-stats-bar" aria-label="Brawl run stats">
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val val-score">{brawlSummary.score}</span>
+                <span className="end-brawl-lbl">Score</span>
+              </div>
+              <span className="end-brawl-sep" aria-hidden="true" />
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val">{brawlSummary.captures}</span>
+                <span className="end-brawl-lbl">KO</span>
+              </div>
+              <span className="end-brawl-sep" aria-hidden="true" />
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val">{brawlSummary.wave}</span>
+                <span className="end-brawl-lbl">Wave</span>
+              </div>
+              <span className="end-brawl-sep" aria-hidden="true" />
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val val-best">
+                  <TrophyIcon className="end-brawl-trophy" />
+                  {brawlSummary.bestScore}
+                </span>
+                <span className="end-brawl-lbl">Best</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <button
           type="button"
           className={`end-continue-btn end-continue-${phase}`}
@@ -264,45 +308,47 @@ export const EndScreen: React.FC<EndScreenProps> = ({
           {isPreview ? 'Close Preview' : 'Continue'}
         </button>
 
-        {/* Streak & all-time record neatly grouped directly beneath Continue */}
-        <div className="end-bottom-metrics" aria-label="Match streak and record">
-          {isDefeat ? (
-            <div className="end-streak-pill streak-loss" aria-label={`Loss streak ${Math.max(1, streaks.currentLoseStreak)}`}>
-              <SkullIcon className="end-pill-icon" />
-              <span className="end-streak-value">{Math.max(1, streaks.currentLoseStreak)}</span>
-            </div>
-          ) : isVictory ? (
-            <div className="end-streak-pill streak-win" aria-label={`Win streak ${Math.max(1, streaks.currentWinStreak)}`}>
-              <CrownIcon className="end-pill-icon" />
-              <span className="end-streak-value">{Math.max(1, streaks.currentWinStreak)}</span>
-            </div>
-          ) : (
-            <div className="end-streak-pill streak-draw" aria-label={`Best streak ${streaks.bestWinStreak}`}>
-              <TrophyIcon className="end-pill-icon" />
-              <span className="end-streak-value">{streaks.bestWinStreak}</span>
-            </div>
-          )}
-
-          <div
-            className="end-record-pill"
-            aria-label={`Wins ${streaks.totalWins}, Losses ${streaks.totalLosses}, Best ${streaks.bestWinStreak}`}
-          >
-            <span className="end-rec-item rec-crown">
-              <CrownIcon className="end-rec-icon" />
-              <span>{streaks.totalWins}</span>
-            </span>
-            <span className="end-rec-item rec-skull">
-              <SkullIcon className="end-rec-icon" />
-              <span>{streaks.totalLosses}</span>
-            </span>
-            {streaks.bestWinStreak > 0 && (
-              <span className="end-rec-item rec-trophy">
-                <TrophyIcon className="end-rec-icon" />
-                <span>{streaks.bestWinStreak}</span>
-              </span>
+        {/* Hide main Win/Loss streak & record pills in Brawl mode */}
+        {!brawlSummary && (
+          <div className="end-bottom-metrics" aria-label="Match streak and record">
+            {isDefeat ? (
+              <div className="end-streak-pill streak-loss" aria-label={`Loss streak ${Math.max(1, streaks.currentLoseStreak)}`}>
+                <SkullIcon className="end-pill-icon" />
+                <span className="end-streak-value">{Math.max(1, streaks.currentLoseStreak)}</span>
+              </div>
+            ) : isVictory ? (
+              <div className="end-streak-pill streak-win" aria-label={`Win streak ${Math.max(1, streaks.currentWinStreak)}`}>
+                <CrownIcon className="end-pill-icon" />
+                <span className="end-streak-value">{Math.max(1, streaks.currentWinStreak)}</span>
+              </div>
+            ) : (
+              <div className="end-streak-pill streak-draw" aria-label={`Best streak ${streaks.bestWinStreak}`}>
+                <TrophyIcon className="end-pill-icon" />
+                <span className="end-streak-value">{streaks.bestWinStreak}</span>
+              </div>
             )}
+
+            <div
+              className="end-record-pill"
+              aria-label={`Wins ${streaks.totalWins}, Losses ${streaks.totalLosses}, Best ${streaks.bestWinStreak}`}
+            >
+              <span className="end-rec-item rec-crown">
+                <CrownIcon className="end-rec-icon" />
+                <span>{streaks.totalWins}</span>
+              </span>
+              <span className="end-rec-item rec-skull">
+                <SkullIcon className="end-rec-icon" />
+                <span>{streaks.totalLosses}</span>
+              </span>
+              {streaks.bestWinStreak > 0 && (
+                <span className="end-rec-item rec-trophy">
+                  <TrophyIcon className="end-rec-icon" />
+                  <span>{streaks.bestWinStreak}</span>
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

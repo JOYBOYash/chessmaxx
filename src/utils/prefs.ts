@@ -2,6 +2,7 @@ export interface GamePrefs {
   specialEffects: boolean;
   moveGuidance: boolean;
   soundEnabled: boolean;
+  showPaths: boolean;
 }
 
 const STORAGE_KEY = 'chess-maxx-prefs';
@@ -10,6 +11,7 @@ export const DEFAULT_PREFS: GamePrefs = {
   specialEffects: true,
   moveGuidance: true,
   soundEnabled: true,
+  showPaths: true,
 };
 
 export function loadPrefs(): GamePrefs {
@@ -31,6 +33,10 @@ export function loadPrefs(): GamePrefs {
         typeof parsed.soundEnabled === 'boolean'
           ? parsed.soundEnabled
           : DEFAULT_PREFS.soundEnabled,
+      showPaths:
+        typeof parsed.showPaths === 'boolean'
+          ? parsed.showPaths
+          : DEFAULT_PREFS.showPaths,
     };
   } catch {
     return DEFAULT_PREFS;

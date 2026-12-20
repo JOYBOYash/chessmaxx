@@ -1,20 +1,41 @@
 import React, { useId } from 'react';
 import type { Color, PieceSymbol } from 'chess.js';
+import type { PieceSetId } from '../config/skins';
+import { usePieceSet } from '../context/PieceSetContext';
+import { DriftwoodPiece } from './pieces/DriftwoodPieces';
+import { HohohoPiece } from './pieces/HohohoPieces';
 
 interface ChessPieceProps {
   type: PieceSymbol;
   color: Color;
   className?: string;
+  /** Optional explicit override used by Skin Lab set previews. */
+  pieceSet?: PieceSetId;
 }
 
 /**
- * Clean Duolingo-inspired squircle 3D chess pieces:
- * - White & Black share the EXACT same sleek, thin, harmonic 3D rendering formula
- *   (no harsh thick chalk-blue sticker halo on Black pieces!).
- * - Dot-free Knight, squircle geometry, smooth satin gradients, soft highlights.
+ * Renders the active Chess Maxx piece set:
+ * - classic: sleek satin 3D pieces (default)
+ * - hohoho: festive sculpted Christmas pieces
+ * - driftwood: coastal carved wood pieces with sea-glass accents
  */
-export const ChessPiece: React.FC<ChessPieceProps> = ({ type, color, className }) => {
+export const ChessPiece: React.FC<ChessPieceProps> = ({
+  type,
+  color,
+  className,
+  pieceSet,
+}) => {
+  const activeSet = usePieceSet();
   const rawId = useId();
+  const resolvedSet = pieceSet ?? activeSet;
+
+  if (resolvedSet === 'hohoho') {
+    return <HohohoPiece type={type} color={color} className={className} />;
+  }
+  if (resolvedSet === 'driftwood') {
+    return <DriftwoodPiece type={type} color={color} className={className} />;
+  }
+
   const id = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
   const isW = color === 'w';
 

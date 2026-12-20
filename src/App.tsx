@@ -8,16 +8,33 @@ import {
   resolveMoveEffectKey,
   type ScreenFXTrigger,
 } from './components/ScreenFX';
-import { EndScreen, type EndPhase } from './components/EndScreen';
+import { EndScreen, type BrawlEndSummary, type EndPhase } from './components/EndScreen';
 import { ActionButton } from './components/ActionButton';
 import { CornerStreakBadge } from './components/CornerStreakBadge';
 import { SettingsModal } from './components/SettingsModal';
+import { SkinLabModal, type SkinLabTab } from './components/SkinLabModal';
 import { GameLogsModal } from './components/GameLogsModal';
+import { BrawlView } from './components/BrawlView';
+import { PlayModeModal } from './components/PlayModeModal';
+import { BootScreen } from './components/BootScreen';
+import { RouteTransition } from './components/RouteTransition';
+import { normalizeRoute, useAppRoute, type AppRoute } from './utils/router';
 import { resolveActiveSeason } from './config/seasons';
+import {
+  DEFAULT_SKIN,
+  applyThemeId,
+  loadSkinSelection,
+  saveSkinSelection,
+  type SkinSelection,
+} from './config/skins';
+import { PieceSetProvider } from './context/PieceSetContext';
 import type { EndReason } from './utils/endQuotes';
 import {
+  DEFAULT_FX_CONFIG,
+  cloneFxConfig,
   loadFxConfig,
   saveFxConfig,
+  type EffectKey,
   type EndEffectKey,
   type FxConfig,
   type MoveEffectKey,
@@ -28,7 +45,7 @@ import {
   evaluateMoveWithStockfish,
   stockfishEngine,
 } from './utils/stockfishEngine';
-import { loadPrefs, savePrefs, type GamePrefs } from './utils/prefs';
+import { DEFAULT_PREFS, loadPrefs, savePrefs, type GamePrefs } from './utils/prefs';
 import {
   appendGameLog,
   clearGameLogs,
@@ -36,20 +53,24 @@ import {
   type GameLogEntry,
 } from './utils/gameLogs';
 import {
+  EMPTY_STREAKS,
   loadStreaks,
   recordMatchResult,
   type StreakStats,
 } from './utils/streaks';
+import { clearAllAppData } from './utils/storage';
 import {
   playCaptureSound,
   playCastleSound,
   playCheckSound,
+  playClickSound,
   playGameOverSound,
   playGradeStinger,
   playMoveSound,
   playPromoteSound,
   playStartSound,
   playUndoSound,
+  preloadSounds,
   setSoundMuted,
 } from './sound';
 
@@ -60,6 +81,7 @@ interface EndScreenState {
   reason: EndReason;
   movesCount: number;
   subtitle?: string;
+  brawlSummary?: BrawlEndSummary;
   whiteScore: number;
   blackScore: number;
   isPreview?: boolean;
@@ -101,9 +123,18 @@ export default function App() {
   const animSeqRef = useRef(0);
   const fxSeqRef = useRef(0);
   const [, forceUpdate] = useState(0);
-  const [hasStarted, setHasStarted] = useState(false);
+  const { route, setRoute, pushRoute } = useAppRoute();
+  const hasStarted = route === '/solo';
+  const inBrawl = route === '/brawl';
+  const [bootDone, setBootDone] = useState(false);
+  const [routeTrans, setRouteTrans] = useState<{ active: boolean; seq: number }>({
+    active: false,
+    seq: 0,
+  });
+  const routeSwapTimerRef = useRef<number | null>(null);
+  const routeEndTimerRef = useRef<number | null>(null);
+  const routeTransSeqRef = useRef(0);
   const [gameMode, setGameMode] = useState<GameMode>('solo');
-  const [showVsNotice, setShowVsNotice] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [lastMove, setLastMove] = useState<LastMoveInfo | null>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
@@ -113,8 +144,15 @@ export default function App() {
   const [engineReady, setEngineReady] = useState(false);
   const [prefs, setPrefs] = useState<GamePrefs>(() => loadPrefs());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [playModalOpen, setPlayModalOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [fxConfig, setFxConfig] = useState<FxConfig>(() => loadFxConfig());
+  const [skin, setSkin] = useState<SkinSelection>(() => loadSkinSelection());
+  const [draftSkin, setDraftSkin] = useState<SkinSelection>(() => loadSkinSelection());
+  const [skinLabOpen, setSkinLabOpen] = useState(false);
+  const [skinLabTab, setSkinLabTab] = useState<SkinLabTab>('effects');
+  const [skinLabEffect, setSkinLabEffect] = useState<EffectKey>('best');
+  const [draftFx, setDraftFx] = useState<FxConfig>(() => loadFxConfig());
   const [previewFxOverride, setPreviewFxOverride] = useState<FxConfig | null>(null);
   const [activeShakeScale, setActiveShakeScale] = useState(1);
   const [gameLogs, setGameLogs] = useState<GameLogEntry[]>(() => loadGameLogs());
@@ -133,10 +171,24 @@ export default function App() {
   const endCloseTimerRef = useRef<number | null>(null);
   const season = useMemo(() => resolveActiveSeason(), []);
 
-  // Sync persisted Sound preference into the audio engine
+  // Sync persisted Sound preference into the audio engine & preload MP3s
   useEffect(() => {
     setSoundMuted(!prefs.soundEnabled);
+    preloadSounds();
   }, [prefs.soundEnabled]);
+
+  // Global tactile button click sound using good.mp3 (skips buttons flagged with data-no-click-sound)
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.getAttribute('data-no-click-sound') === 'true') return;
+      playClickSound();
+    };
+    document.addEventListener('click', onDocClick, true);
+    return () => document.removeEventListener('click', onDocClick, true);
+  }, []);
 
   // Initialize free open-source Stockfish WASM worker (falls back cleanly if unavailable)
   useEffect(() => {
@@ -154,9 +206,42 @@ export default function App() {
     };
   }, []);
 
-  const handleFxConfigChange = (next: FxConfig) => {
-    setFxConfig(next);
-    saveFxConfig(next);
+  const activeThemeId = skinLabOpen ? draftSkin.themeId : skin.themeId;
+  const activePieceSetId = skinLabOpen ? draftSkin.pieceSetId : skin.pieceSetId;
+
+  // Apply live theme preview when Skin Lab is open; saved theme otherwise
+  useEffect(() => {
+    applyThemeId(activeThemeId);
+  }, [activeThemeId]);
+
+  const isSkinLabDirty = useMemo(
+    () =>
+      skinLabOpen &&
+      (JSON.stringify(draftFx) !== JSON.stringify(fxConfig) ||
+        draftSkin.themeId !== skin.themeId ||
+        draftSkin.pieceSetId !== skin.pieceSetId),
+    [skinLabOpen, draftFx, fxConfig, draftSkin, skin],
+  );
+
+  const openSkinLab = () => {
+    setDraftFx(cloneFxConfig(fxConfig));
+    setDraftSkin({ ...skin });
+    setSkinLabOpen(true);
+  };
+
+  const handleSaveSkinLab = () => {
+    setFxConfig(cloneFxConfig(draftFx));
+    saveFxConfig(draftFx);
+    const savedSkin = { ...draftSkin };
+    setSkin(savedSkin);
+    saveSkinSelection(savedSkin);
+    setSkinLabOpen(false);
+  };
+
+  const handleCancelSkinLab = () => {
+    setDraftFx(cloneFxConfig(fxConfig));
+    setDraftSkin({ ...skin });
+    setSkinLabOpen(false);
   };
 
   const triggerFX = useCallback(
@@ -201,22 +286,27 @@ export default function App() {
     [prefs.specialEffects, fxConfig],
   );
 
-  const handleSavePrefsAndFx = (nextPrefs: GamePrefs, nextFx: FxConfig) => {
+  const handleSavePrefs = (nextPrefs: GamePrefs) => {
     setPrefs(nextPrefs);
     savePrefs(nextPrefs);
     setSoundMuted(!nextPrefs.soundEnabled);
-    setFxConfig(nextFx);
-    saveFxConfig(nextFx);
     if (!nextPrefs.specialEffects) {
       setScreenFX(null);
       setStageShake('none');
     }
   };
 
-  const handlePreviewMoveFromSettings = (key: MoveEffectKey, draftFx: FxConfig) => {
-    if (key === 'checkmate') triggerFX({ isCheckmate: true }, draftFx);
-    else if (key === 'check') triggerFX({ isCheck: true }, draftFx);
-    else triggerFX({ grade: key }, draftFx);
+  const handlePreviewMoveFromSkinLab = (key: MoveEffectKey) => {
+    if (key === 'checkmate') {
+      playGameOverSound('victory');
+      triggerFX({ isCheckmate: true }, draftFx);
+    } else if (key === 'check') {
+      playCheckSound();
+      triggerFX({ isCheck: true }, draftFx);
+    } else {
+      playGradeStinger(key);
+      triggerFX({ grade: key }, draftFx);
+    }
   };
 
   const rerender = () => forceUpdate((n) => n + 1);
@@ -265,8 +355,51 @@ export default function App() {
       clearEndTimers();
       if (fxClearTimerRef.current) window.clearTimeout(fxClearTimerRef.current);
       if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+      if (routeSwapTimerRef.current) window.clearTimeout(routeSwapTimerRef.current);
+      if (routeEndTimerRef.current) window.clearTimeout(routeEndTimerRef.current);
     };
   }, [clearEndTimers]);
+
+  const navigateWithTransition = useCallback(
+    (target: AppRoute, opts?: { onSwap?: () => void; replace?: boolean; fromPop?: boolean }) => {
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const swapDelay = reduced ? 60 : 280;
+      const totalMs = reduced ? 160 : 660;
+
+      if (routeSwapTimerRef.current) window.clearTimeout(routeSwapTimerRef.current);
+      if (routeEndTimerRef.current) window.clearTimeout(routeEndTimerRef.current);
+
+      routeTransSeqRef.current += 1;
+      setRouteTrans({ active: true, seq: routeTransSeqRef.current });
+
+      routeSwapTimerRef.current = window.setTimeout(() => {
+        if (opts?.fromPop) {
+          setRoute(target);
+        } else {
+          pushRoute(target, opts?.replace);
+        }
+        opts?.onSwap?.();
+      }, swapDelay);
+
+      routeEndTimerRef.current = window.setTimeout(() => {
+        setRouteTrans((prev) => ({ ...prev, active: false }));
+      }, totalMs);
+    },
+    [pushRoute, setRoute],
+  );
+
+  // Wire browser Back/Forward through the falling-pieces transition
+  useEffect(() => {
+    const onPopState = () => {
+      const next = normalizeRoute(window.location.pathname);
+      setPlayModalOpen(false);
+      navigateWithTransition(next, { fromPop: true });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [navigateWithTransition]);
 
   const resetBoardState = useCallback(() => {
     clearEndTimers();
@@ -285,20 +418,46 @@ export default function App() {
   }, [clearEndTimers]);
 
   const returnToMenu = useCallback(() => {
-    resetBoardState();
-    setHasStarted(false);
-    setShowVsNotice(false);
+    setPlayModalOpen(false);
     setGuidanceOn(false);
-    setGameMode('solo');
-    rerender();
-  }, [resetBoardState]);
+    if (route === '/') {
+      resetBoardState();
+      setGameMode('solo');
+      rerender();
+      return;
+    }
+    navigateWithTransition('/', {
+      onSwap: () => {
+        resetBoardState();
+        setGameMode('solo');
+        rerender();
+      },
+    });
+  }, [route, navigateWithTransition, resetBoardState]);
+
+  const handleClearAllData = useCallback(() => {
+    clearAllAppData();
+    setPrefs(DEFAULT_PREFS);
+    setSoundMuted(!DEFAULT_PREFS.soundEnabled);
+    setFxConfig(cloneFxConfig(DEFAULT_FX_CONFIG));
+    setDraftFx(cloneFxConfig(DEFAULT_FX_CONFIG));
+    setSkin(DEFAULT_SKIN);
+    setDraftSkin(DEFAULT_SKIN);
+    applyThemeId(DEFAULT_SKIN.themeId);
+    setGameLogs([]);
+    setStreaks(EMPTY_STREAKS);
+    setSkinLabOpen(false);
+    setLogsOpen(false);
+    setPlayModalOpen(false);
+    returnToMenu();
+  }, [returnToMenu]);
 
   const handleContinueEndScreen = useCallback(() => {
     if (!activeEnd || endClosing) return;
     setEndClosing(true);
     if (endCloseTimerRef.current) window.clearTimeout(endCloseTimerRef.current);
     const wasPreview = Boolean(activeEnd.isPreview);
-    const transitionMs = fxConfig.ends[activeEnd.phase].transitionMs;
+    const transitionMs = (activeEnd.isPreview ? draftFx : fxConfig).ends[activeEnd.phase].transitionMs;
     endCloseTimerRef.current = window.setTimeout(() => {
       setEndClosing(false);
       setActiveEnd(null);
@@ -306,16 +465,16 @@ export default function App() {
         returnToMenu();
       }
     }, transitionMs);
-  }, [activeEnd, endClosing, fxConfig.ends, returnToMenu]);
+  }, [activeEnd, endClosing, draftFx, fxConfig, returnToMenu]);
 
-  const handlePreviewEndFromSettings = useCallback(
-    (phase: EndEffectKey, draftFx: FxConfig) => {
+  const handlePreviewEndFromSkinLab = useCallback(
+    (phase: EndEffectKey) => {
       clearEndTimers();
-      setFxConfig(draftFx);
-      saveFxConfig(draftFx);
-      setSettingsOpen(false);
       setEndClosing(false);
       setScreenFX(null);
+      playGameOverSound(phase);
+      // Do NOT save or close Skin Lab: EndScreen edits `draftFx` in memory,
+      // and closing preview returns straight back to Skin Lab with unsaved changes intact!
       setActiveEnd({
         phase,
         reason: 'preview',
@@ -330,25 +489,27 @@ export default function App() {
 
   const handlePlaySolo = () => {
     playStartSound();
-    if (status.isGameOver) {
-      resetBoardState();
-    }
-    setGameMode('solo');
-    setShowVsNotice(false);
-    setHasStarted(true);
+    setPlayModalOpen(false);
     setNudgePlay(false);
-    rerender();
+    navigateWithTransition('/solo', {
+      onSwap: () => {
+        if (chessRef.current.isGameOver()) {
+          resetBoardState();
+        }
+        setGameMode('solo');
+        rerender();
+      },
+    });
   };
 
-  const handleVsPlayerClick = () => {
-    setGameMode('vs-player');
-    setShowVsNotice(true);
+  const handleOpenBrawl = () => {
+    navigateWithTransition('/brawl');
   };
 
   const handleNewGame = () => {
     playStartSound();
     resetBoardState();
-    setHasStarted(true);
+    pushRoute('/solo', true);
     rerender();
   };
 
@@ -358,7 +519,7 @@ export default function App() {
     const capSummary = computeCaptured(chessRef.current);
     const totalMoves = Math.ceil(moveHistory.length / 2);
 
-    playGameOverSound(false);
+    playGameOverSound('defeat');
 
     if (!loggedGameRef.current) {
       loggedGameRef.current = true;
@@ -474,7 +635,7 @@ export default function App() {
 
         // Play crisp board audio right away (zero perceived lag!)
         if (nextStatus.isGameOver) {
-          playGameOverSound(nextStatus.isDraw);
+          playGameOverSound(nextStatus.isDraw ? 'draw' : 'victory');
           if (!loggedGameRef.current) {
             loggedGameRef.current = true;
             const capSummary = computeCaptured(chessRef.current);
@@ -719,8 +880,31 @@ export default function App() {
     </svg>
   );
 
+  const handleBootDone = useCallback(() => setBootDone(true), []);
+
   return (
+    <PieceSetProvider value={activePieceSetId}>
     <main className="app-viewport">
+      {/* Startup boot animation */}
+      {!bootDone && (
+        <BootScreen
+          onDone={handleBootDone}
+          wordmark={
+            <>
+              Chess Ma<FaintedXX className="fainted-xx fainted-xx-boot" />
+            </>
+          }
+        />
+      )}
+
+      {/* Falling & clashing pieces route transition */}
+      <RouteTransition active={routeTrans.active} seq={routeTrans.seq} />
+
+      {/* Subtle fixed build version at top-left */}
+      <div className="build-version-tag" aria-label="Build version">
+        version v.a.1
+      </div>
+
       {/* Full-screen dramatic FX layer (always renders during live Settings preview) */}
       {(prefs.specialEffects || previewFxOverride !== null) && (
         <ScreenFX
@@ -739,23 +923,49 @@ export default function App() {
         closing={endClosing}
         isPreview={Boolean(activeEnd?.isPreview)}
         subtitle={activeEnd?.subtitle ?? ''}
+        brawlSummary={activeEnd?.brawlSummary}
         season={season}
         streaks={streaks}
-        fxConfig={fxConfig}
+        fxConfig={activeEnd?.isPreview ? draftFx : fxConfig}
         whiteScore={activeEnd?.whiteScore ?? captured.whiteScore}
         blackScore={activeEnd?.blackScore ?? captured.blackScore}
-        onUpdateFx={handleFxConfigChange}
+        onUpdateFx={activeEnd?.isPreview ? setDraftFx : undefined}
         onContinue={handleContinueEndScreen}
       />
 
-      {/* Settings modal (General + Effects customization) */}
+      {/* Skin Lab modal (main menu only, draft-first with explicit Save) */}
+      <SkinLabModal
+        open={skinLabOpen && !activeEnd?.isPreview}
+        activeTab={skinLabTab}
+        selectedEffect={skinLabEffect}
+        draftConfig={draftFx}
+        draftThemeId={draftSkin.themeId}
+        draftPieceSetId={draftSkin.pieceSetId}
+        isDirty={isSkinLabDirty}
+        onTabChange={setSkinLabTab}
+        onSelectEffect={setSkinLabEffect}
+        onDraftChange={setDraftFx}
+        onSelectTheme={(themeId) => setDraftSkin((prev) => ({ ...prev, themeId }))}
+        onSelectPieceSet={(pieceSetId) => setDraftSkin((prev) => ({ ...prev, pieceSetId }))}
+        onPreviewMove={handlePreviewMoveFromSkinLab}
+        onPreviewEnd={handlePreviewEndFromSkinLab}
+        onSave={handleSaveSkinLab}
+        onCancel={handleCancelSkinLab}
+      />
+
+      {/* Play Mode popup (Solo / Vs Player) */}
+      <PlayModeModal
+        open={playModalOpen}
+        onSelectSolo={handlePlaySolo}
+        onClose={() => setPlayModalOpen(false)}
+      />
+
+      {/* Clean core Settings modal (Sound, Special Effects, Move Guidance, Move Paths, Danger) */}
       <SettingsModal
         open={settingsOpen}
         prefs={prefs}
-        fxConfig={fxConfig}
-        onSave={handleSavePrefsAndFx}
-        onPreviewMove={handlePreviewMoveFromSettings}
-        onPreviewEnd={handlePreviewEndFromSettings}
+        onSave={handleSavePrefs}
+        onClearAllData={handleClearAllData}
         onClose={() => setSettingsOpen(false)}
       />
 
@@ -768,6 +978,26 @@ export default function App() {
         onClose={() => setLogsOpen(false)}
       />
 
+      {inBrawl ? (
+        <BrawlView
+          showPaths={prefs.showPaths}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onExitToMenu={returnToMenu}
+          onChadDefeat={({ score, captures, wave, bestScore, isNewBest }) => {
+            // Brawl mode NEVER affects the main Win/Loss streak counter!
+            setEndClosing(false);
+            setActiveEnd({
+              phase: 'defeat',
+              reason: 'checkmate',
+              movesCount: captures,
+              subtitle: 'Chad Brawl',
+              brawlSummary: { score, captures, wave, bestScore, isNewBest },
+              whiteScore: score,
+              blackScore: captures,
+            });
+          }}
+        />
+      ) : (
       <div
         className={[
           'app-stage',
@@ -837,11 +1067,12 @@ export default function App() {
             isInteractive={isBoardInteractive}
             flipped={flipped}
             lastMove={lastMove}
-            hintMoves={guidanceOn && gameMode === 'solo' ? hintMoves : []}
+            hintMoves={guidanceOn && gameMode === 'solo' && prefs.showPaths ? hintMoves : []}
             checkedSquare={status.checkedSquare}
             checkmateSquare={status.isCheckmate ? status.checkedSquare : null}
             specialEffects={prefs.specialEffects}
             moveGuidance={prefs.moveGuidance}
+            showPaths={prefs.showPaths}
             getLegalMoves={getLegalMoves}
             onMove={handleMove}
             onInteractBeforePlay={handleInteractBeforePlay}
@@ -868,19 +1099,32 @@ export default function App() {
               <div className="mode-buttons">
                 <button
                   type="button"
-                  className={`btn-play${nudgePlay ? ' btn-nudge' : ''}`}
-                  onClick={handlePlaySolo}
+                  className={`btn-play btn-with-icon${nudgePlay ? ' btn-nudge' : ''}`}
+                  onClick={() => setPlayModalOpen(true)}
                   onAnimationEnd={() => setNudgePlay(false)}
                 >
-                  Play
+                  <svg viewBox="0 0 24 24" className="mode-btn-svg" fill="currentColor" aria-hidden="true">
+                    <path d="M7 4.8v14.4c0 1.2 1.3 1.9 2.3 1.3l11.2-7.2c.9-.6.9-2 0-2.6L9.3 3.5C8.3 2.9 7 3.6 7 4.8z" />
+                  </svg>
+                  <span>Play</span>
                 </button>
 
                 <button
                   type="button"
-                  className="btn-vs-player"
-                  onClick={handleVsPlayerClick}
+                  className="btn-brawl btn-with-icon"
+                  onClick={handleOpenBrawl}
                 >
-                  Vs Player
+                  <svg viewBox="0 0 24 24" className="mode-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />
+                    <line x1="13" y1="19" x2="19" y2="13" />
+                    <line x1="16" y1="16" x2="20" y2="20" />
+                    <line x1="19" y1="21" x2="21" y2="19" />
+                    <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />
+                    <line x1="5" y1="14" x2="9" y2="18" />
+                    <line x1="7" y1="17" x2="4" y2="20" />
+                    <line x1="3" y1="19" x2="5" y2="21" />
+                  </svg>
+                  <span>Brawl</span>
                 </button>
 
                 <div className="menu-utility-row">
@@ -902,6 +1146,22 @@ export default function App() {
                   <button
                     type="button"
                     className="btn-utility btn-utility-icon"
+                    onClick={openSkinLab}
+                    aria-label="Open Skin Lab"
+                    title="Skin Lab"
+                  >
+                    <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn-utility btn-utility-icon"
                     onClick={() => setSettingsOpen(true)}
                     aria-label="Open settings"
                     title="Settings"
@@ -912,26 +1172,12 @@ export default function App() {
                     </svg>
                   </button>
                 </div>
-
-                {showVsNotice && (
-                  <div className="mode-notice" role="status">
-                    <span className="mode-notice-dot" aria-hidden="true" />
-                    <span>
-                      <strong>Vs Player</strong> is coming next. Tap <strong>Play</strong> for Solo.
-                    </span>
-                  </div>
-                )}
               </div>
             </div>
           ) : (
             <div className="play-panel">
               <div className="panel-header">
                 <div className="panel-brand">
-                  <img
-                    src="/logo_chessmaxx_green.svg"
-                    alt="Chess Maxx"
-                    className="header-logo-free"
-                  />
                   <span className="panel-title">
                     Chess Ma<FaintedXX className="fainted-xx fainted-xx-sm" />
                   </span>
@@ -1130,10 +1376,10 @@ export default function App() {
                   )}
                   <ActionButton
                     className="btn-secondary btn-reset"
-                    title="Start new game"
+                    title="New game"
                     confirm={{
-                      title: 'Start a new game?',
-                      message: 'Your current match progress will be reset.',
+                      title: 'Start fresh?',
+                      message: 'This resets your current game.',
                       confirmLabel: 'New Game',
                       variant: 'green',
                     }}
@@ -1143,10 +1389,10 @@ export default function App() {
                   </ActionButton>
                   <ActionButton
                     className="btn-secondary btn-resign-solid"
-                    title="Resign match"
+                    title="Resign"
                     confirm={{
-                      title: 'Resign match?',
-                      message: 'Forfeit this game and record a defeat?',
+                      title: 'Resign now?',
+                      message: 'You will lose this game.',
                       confirmLabel: 'Resign',
                       variant: 'red',
                     }}
@@ -1160,9 +1406,11 @@ export default function App() {
           )}
         </aside>
       </div>
+      )}
 
-      {/* Dramatic Diagonal Corner Streak Triangle (main menu only) */}
-      {!hasStarted && <CornerStreakBadge streaks={streaks} />}
+      {/* Dramatic Slanted Bottom-Right Streak Banner (main menu only) */}
+      {!hasStarted && !inBrawl && <CornerStreakBadge streaks={streaks} />}
     </main>
+    </PieceSetProvider>
   );
 }

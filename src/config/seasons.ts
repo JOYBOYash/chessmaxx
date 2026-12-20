@@ -34,8 +34,8 @@ export interface SeasonConfig {
 
 export const DEFAULT_SEASON: SeasonConfig = {
   id: 'default',
-  themeId: 'duolingo-meadow',
-  label: 'Classic Meadow',
+  themeId: 'classic-sunrise',
+  label: 'Classic Sunrise',
   fx: {
     best: ['#1cb0f6', '#5ad6ff', '#a8ecff', '#ffffff', '#ffe033'],
     excellent: ['#f5b400', '#ffd84d', '#fff0a6', '#ffffff'],

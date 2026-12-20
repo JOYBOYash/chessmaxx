@@ -88,7 +88,7 @@ export const GameLogsModal: React.FC<GameLogsModalProps> = ({
         <div className="logs-body">
           {logs.length === 0 ? (
             <div className="logs-empty">
-              No finished games yet. Complete a match to see the scores and winner here!
+              No games yet. Play a match to see it here.
             </div>
           ) : (
             <div className="logs-list">
@@ -135,9 +135,9 @@ export const GameLogsModal: React.FC<GameLogsModalProps> = ({
             <ActionButton
               className="btn-secondary modal-btn btn-quit"
               confirm={{
-                title: 'Clear game logs?',
-                message: 'All saved match history will be permanently removed.',
-                confirmLabel: 'Clear Logs',
+                title: 'Clear logs?',
+                message: 'This deletes your saved games.',
+                confirmLabel: 'Clear',
                 variant: 'red',
               }}
               onAction={onClear}

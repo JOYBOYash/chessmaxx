@@ -1,24 +1,33 @@
 /*
  * Chess Maxx Modular Theme System
  * --------------------------------
- * Default active theme: "duolingo-meadow"
+ * Default active theme: "classic-sunrise"
  *
- * To introduce a new theme later:
- *   1. Add a new `[data-theme="<theme-name>"]` block below overriding these tokens.
- *   2. Set `document.documentElement.setAttribute('data-theme', '<theme-name>')`.
- *   3. All boards, cards, buttons, arrows, move grades, and cursors update automatically.
+ * Included themes:
+ *   - classic-sunrise  (Classic Sunrise)
+ *   - modern-midnight  (Modern Midnight)
+ *   - christmas-vibe   (Christmas Vibe)
  */
 
 :root,
-[data-theme='duolingo-meadow'] {
-  /* ── Page & Elevated Surfaces (NO flat outlined transparent boxes!) ── */
+[data-theme='classic-sunrise'] {
+  /* ── Page & Elevated Surfaces ── */
   --bg-page: #f4f6f1;
   --bg-gradient: radial-gradient(circle at 22% 15%, #ffffff 0%, #f4f6f1 60%, #e9eee4 100%);
   --surface: #ffffff;
   --surface-muted: #f4f7f1;
   --surface-soft: #e8eee3;
   --lip-card: #ccd6c3;
-  --lip-subtle: #d6dfd0;
+  --lip-subtle: #dfe6d8;
+
+  /* ── Danger Surface ── */
+  --danger-bg: #fff1f2;
+  --danger-lip: #f5c6cb;
+  --danger-ink: #b51223;
+
+  /* ── Active Highlight Surface (Brawl pick) ── */
+  --accent-warm-bg: #fff4d1;
+  --accent-warm-lip: #d99a00;
 
   /* ── Typography Inks ── */
   --ink-strong: #2b3629;
@@ -63,7 +72,7 @@
   --turn-for-black-bg: #ffffff;
   --turn-for-black-lip: #c9d4c0;
 
-  /* ── 5-Tier Move Grade Palette (Best=Blue, Excellent=Gold, Good=Green, Miss=Yellow, Blunder=Red) ── */
+  /* ── 5-Tier Move Grade Palette ── */
   --grade-best: #1cb0f6;
   --grade-best-lip: #158bc4;
   --grade-excellent: #f5b400;
@@ -92,9 +101,129 @@
   /* ── Motion Tokens ── */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* ── Minimal Featherlight Cursors (zero SVG filter lag, crisp native feel) ── */
+  /* ── Minimal Featherlight Cursors ── */
   --cursor-default: url('/cursors/default.svg') 6 4, auto;
   --cursor-pointer: url('/cursors/pointer.svg') 8 4, pointer;
   --cursor-grab: url('/cursors/grab.svg') 12 12, grab;
   --cursor-grabbing: url('/cursors/grabbing.svg') 12 12, grabbing;
+}
+
+/* ── Modern Midnight Theme ── */
+[data-theme='modern-midnight'] {
+  --bg-page: #0d1422;
+  --bg-gradient: radial-gradient(circle at 22% 14%, #1a2944 0%, #0f1727 56%, #090e18 100%);
+  --surface: #182336;
+  --surface-muted: #121c2c;
+  --surface-soft: #22314a;
+  --lip-card: #0b111c;
+  --lip-subtle: #0e1624;
+
+  --danger-bg: #2f141b;
+  --danger-lip: #591c28;
+  --danger-ink: #ff7b8a;
+
+  --accent-warm-bg: #312817;
+  --accent-warm-lip: #b88a18;
+
+  --ink-strong: #edf4fc;
+  --ink-muted: #9eb0ca;
+  --ink-soft: #6f83a0;
+
+  --sq-light: #d8e3f2;
+  --sq-dark: #344969;
+  --sq-last-light: #8ec2f0;
+  --sq-last-dark: #3d74a8;
+  --sq-selected-light: #6fd3ff;
+  --sq-selected-dark: #258cc4;
+  --board-frame: #202e47;
+  --board-lip: #0c1320;
+  --coord-on-light: #344969;
+  --coord-on-dark: #d8e3f2;
+  --move-indicator: rgba(14, 24, 42, 0.34);
+
+  --duo-green: #22c55e;
+  --duo-green-hover: #2dd46a;
+  --duo-green-lip: #15803d;
+  --duo-blue: #38bdf8;
+  --duo-blue-hover: #52c8fa;
+  --duo-blue-lip: #0284c7;
+  --duo-red: #f43f5e;
+  --duo-red-lip: #be123c;
+  --duo-gold: #fbbf24;
+  --duo-gold-lip: #c2870a;
+
+  --tray-white-bg: #24334d;
+  --tray-white-lip: #101826;
+  --tray-black-bg: #111824;
+  --tray-black-lip: #070b12;
+
+  --turn-for-white-bg: #101824;
+  --turn-for-white-lip: #05080d;
+  --turn-for-black-bg: #dce6f5;
+  --turn-for-black-lip: #8a9db8;
+
+  --arrow-best: #38bdf8;
+  --arrow-best-glow: rgba(56, 189, 248, 0.92);
+  --arrow-exc: #fbbf24;
+  --arrow-exc-glow: rgba(251, 191, 36, 0.9);
+}
+
+/* ── Christmas Vibe Theme ── */
+[data-theme='christmas-vibe'] {
+  --bg-page: #f5ede0;
+  --bg-gradient: radial-gradient(circle at 20% 14%, #fffaf0 0%, #f3e8d6 58%, #e4d4be 100%);
+  --surface: #fffbf4;
+  --surface-muted: #f5ece0;
+  --surface-soft: #e9ddcc;
+  --lip-card: #cbb79c;
+  --lip-subtle: #ddcbb3;
+
+  --danger-bg: #fdeaea;
+  --danger-lip: #e3a7ad;
+  --danger-ink: #a61626;
+
+  --accent-warm-bg: #ffefc2;
+  --accent-warm-lip: #c9920e;
+
+  --ink-strong: #1e3326;
+  --ink-muted: #566a5c;
+  --ink-soft: #859689;
+
+  --sq-light: #fbf4e6;
+  --sq-dark: #215e3d;
+  --sq-last-light: #f4d36a;
+  --sq-last-dark: #c9383c;
+  --sq-selected-light: #ffe072;
+  --sq-selected-dark: #d94c4c;
+  --board-frame: #1f4d34;
+  --board-lip: #102e1e;
+  --coord-on-light: #215e3d;
+  --coord-on-dark: #fbf4e6;
+  --move-indicator: rgba(24, 48, 34, 0.28);
+
+  --duo-green: #1e7a46;
+  --duo-green-hover: #259154;
+  --duo-green-lip: #124f2c;
+  --duo-blue: #d1303a;
+  --duo-blue-hover: #e03c46;
+  --duo-blue-lip: #961b23;
+  --duo-red: #d92638;
+  --duo-red-lip: #941320;
+  --duo-gold: #f5b818;
+  --duo-gold-lip: #bd8604;
+
+  --tray-white-bg: #fffbf4;
+  --tray-white-lip: #c8b59b;
+  --tray-black-bg: #1c3d2d;
+  --tray-black-lip: #0d2117;
+
+  --turn-for-white-bg: #1a3327;
+  --turn-for-white-lip: #0c1a13;
+  --turn-for-black-bg: #fffbf4;
+  --turn-for-black-lip: #cbb79c;
+
+  --arrow-best: #27a3ff;
+  --arrow-best-glow: rgba(39, 163, 255, 0.9);
+  --arrow-exc: #f5b818;
+  --arrow-exc-glow: rgba(245, 184, 24, 0.9);
 }
