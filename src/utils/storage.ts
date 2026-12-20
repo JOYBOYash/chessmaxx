@@ -5,6 +5,7 @@ const APP_STORAGE_KEYS = [
   'chess-maxx-skin',
   'chess-maxx-game-logs',
   'chess-maxx-streaks',
+  'chess-maxx-last-shown-streak',
   'chess-maxx-brawl-records',
 ];
 

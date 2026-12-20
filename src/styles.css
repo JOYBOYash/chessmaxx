@@ -2115,10 +2115,138 @@ body {
 }
 
 .streak-banner.banner-idle .streak-banner-surface::before {
-  background: linear-gradient(135deg, #ffffff 0%, #edf2e8 100%);
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-soft) 100%);
   border-top: 4px solid #f5b400;
   border-left: 5px solid #f5b400;
-  box-shadow: -6px -6px 20px rgba(30, 46, 24, 0.14);
+  box-shadow: -6px -6px 20px rgba(10, 18, 14, 0.16);
+}
+
+.streak-banner.banner-idle .streak-banner-surface {
+  min-width: 146px;
+  padding: 14px 26px 14px 48px;
+  gap: 0;
+}
+
+.streak-banner-stacked {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.streak-banner-stacked .corner-stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink-strong);
+}
+
+/* Dramatic live number-transform animations (Main Menu banner + End Screen pill) */
+.streak-roll-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: visible;
+}
+
+.streak-roll-pair {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  justify-items: end;
+}
+
+.streak-roll-pair > span {
+  grid-area: 1 / 1;
+}
+
+.streak-roll-old {
+  animation: streakOldOut 520ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+.streak-roll-new {
+  animation: streakNewIn 760ms 120ms cubic-bezier(0.18, 0.9, 0.28, 1.32) both;
+}
+
+@keyframes streakOldOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-48%) scale(0.72);
+    filter: blur(4px);
+  }
+}
+
+@keyframes streakNewIn {
+  0% {
+    opacity: 0;
+    transform: translateY(52%) scale(0.68);
+    filter: blur(4px) brightness(1.7);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-6%) scale(1.22);
+    filter: blur(0px) brightness(1.35);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px) brightness(1);
+  }
+}
+
+.streak-banner.banner-level-up .streak-hero-icon {
+  animation: streakIconPop 620ms 180ms cubic-bezier(0.18, 0.9, 0.28, 1.32) both;
+}
+
+@keyframes streakIconPop {
+  0% { transform: scale(1) translateY(-4px); }
+  45% { transform: scale(1.3) rotate(-10deg) translateY(-8px); }
+  100% { transform: scale(1) translateY(-4px); }
+}
+
+.end-streak-roll-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.end-streak-roll-pair {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.end-streak-roll-pair > span {
+  grid-area: 1 / 1;
+}
+
+.end-roll-old {
+  animation: streakOldOut 460ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+.end-roll-new {
+  animation: streakNewIn 680ms 100ms cubic-bezier(0.18, 0.9, 0.28, 1.32) both;
+}
+
+.end-streak-pill.pill-rolled {
+  animation: endPillBump 680ms 100ms cubic-bezier(0.18, 0.9, 0.28, 1.32) both;
+}
+
+@keyframes endPillBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+  100% { transform: scale(1); }
 }
 
 /* Hero cluster sits cleanly above the stats strip */
@@ -4461,10 +4589,28 @@ body {
 }
 
 /* Responsive stacking for narrow viewports */
-@media (max-width: 920px) {
+/* ── Responsive Layout: Tablets, Split-Screen Browsers & Mobile Phones ── */
+@media (max-width: 1120px) {
+  .board-grid {
+    width: min(74vh, 48vw, 560px);
+    height: min(74vh, 48vw, 560px);
+  }
+
+  .piles-rail {
+    height: min(74vh, 48vw, 560px);
+    width: 96px;
+  }
+
+  .side-column {
+    flex: 0 0 264px;
+    width: 264px;
+  }
+}
+
+@media (max-width: 980px) {
   .app-viewport {
     align-items: flex-start;
-    padding: 14px 12px 28px;
+    padding: 36px 14px 124px;
   }
 
   .app-stage {
@@ -4475,12 +4621,19 @@ body {
   .board-column {
     flex-direction: column;
     gap: 12px;
+    width: 100%;
+  }
+
+  .board-shell {
+    padding: 8px;
+    border-radius: 18px;
   }
 
   .piles-rail {
     flex-direction: row;
-    height: 92px;
-    width: min(92vw, 520px);
+    height: 86px;
+    width: min(calc(100vw - 28px), 520px);
+    gap: 8px;
   }
 
   .pile-tray {
@@ -4492,7 +4645,7 @@ body {
   }
 
   .tray-score-header {
-    width: 68px;
+    width: 64px;
     flex-shrink: 0;
   }
 
@@ -4512,16 +4665,22 @@ body {
     height: 40px;
     padding: 4px;
     border-radius: 12px;
+    flex-shrink: 0;
   }
 
   .board-grid {
-    width: min(92vw, 520px);
-    height: min(92vw, 520px);
+    width: min(calc(100vw - 44px), 520px, 68dvh);
+    height: min(calc(100vw - 44px), 520px, 68dvh);
   }
 
   .side-column {
     flex: 1 1 auto;
-    width: min(92vw, 520px);
+    width: min(calc(100vw - 28px), 520px);
+  }
+
+  .start-panel {
+    gap: 20px;
+    padding: 6px 4px;
   }
 
   .play-panel {
@@ -4530,12 +4689,84 @@ body {
   }
 
   .moves-card {
-    max-height: 160px;
+    max-height: 170px;
+  }
+
+  .modal-card {
+    max-width: min(490px, calc(100vw - 24px));
+    max-height: 90dvh;
   }
 }
 
+@media (max-width: 600px) {
+  .build-version-tag {
+    top: 8px;
+    left: 10px;
+    font-size: 10px;
+  }
 
-/* ── Boot-Up Animation Screen ── */
+  .app-viewport {
+    padding: 32px 10px 108px;
+  }
+
+  .board-shell {
+    padding: 6px;
+    border-radius: 16px;
+  }
+
+  .board-grid {
+    width: min(calc(100vw - 32px), 440px, 62dvh);
+    height: min(calc(100vw - 32px), 440px, 62dvh);
+  }
+
+  .side-column,
+  .piles-rail {
+    width: min(calc(100vw - 20px), 452px);
+  }
+
+  .brand-title {
+    font-size: 32px;
+  }
+
+  .brand-badge {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+  }
+
+  .brand-logo-inner {
+    width: 44px;
+    height: 44px;
+  }
+
+  .streak-banner {
+    transform: scale(0.76);
+    transform-origin: bottom right;
+  }
+
+  .brawl-champ-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  .action-bar {
+    gap: 6px;
+  }
+
+  .end-title {
+    font-size: clamp(42px, 14vw, 84px);
+  }
+
+  .boot-title {
+    font-size: 32px;
+  }
+
+  .rt-label {
+    font-size: 18px;
+  }
+}
+
+/* ── Boot-Up Animation Screen (4s, theme-aware) ── */
 .boot-screen {
   position: fixed;
   inset: 0;
@@ -4545,7 +4776,7 @@ body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: opacity 380ms var(--ease-smooth), transform 380ms var(--ease-smooth);
+  transition: opacity 420ms var(--ease-smooth), transform 420ms var(--ease-smooth);
 }
 
 .boot-screen.boot-leaving {
@@ -4554,10 +4785,27 @@ body {
   pointer-events: none;
 }
 
+.boot-ambient-orb {
+  position: absolute;
+  width: min(560px, 90vw);
+  height: min(560px, 90vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--duo-green) 0%, transparent 66%);
+  opacity: 0.16;
+  filter: blur(24px);
+  animation: ambientPulse 2800ms ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes ambientPulse {
+  0% { transform: scale(0.92); opacity: 0.12; }
+  100% { transform: scale(1.08); opacity: 0.22; }
+}
+
 .boot-checker-glow {
   position: absolute;
-  width: 280px;
-  height: 280px;
+  width: min(300px, 68vw);
+  height: min(300px, 68vw);
   border-radius: 36px;
   overflow: hidden;
   display: grid;
@@ -4572,7 +4820,7 @@ body {
   background: var(--sq-light);
   opacity: 0;
   transform: scale(0.75);
-  animation: bootTilePop 460ms var(--ease-smooth) forwards;
+  animation: bootTilePop 640ms var(--ease-smooth) forwards;
 }
 
 .boot-tile.tile-dark {
@@ -4593,8 +4841,8 @@ body {
 .boot-faller {
   position: absolute;
   top: -90px;
-  opacity: 0.3;
-  animation: bootPieceDrop 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 0;
+  animation: bootPieceDrop 2.9s cubic-bezier(0.26, 0.08, 0.36, 1) infinite;
 }
 
 .boot-faller-svg {
@@ -4606,12 +4854,12 @@ body {
 @keyframes bootPieceDrop {
   0% {
     opacity: 0;
-    transform: translateY(-20px) rotate(0deg) scale(0.85);
+    transform: translateY(-20px) rotate(0deg) scale(0.86);
   }
-  25% {
-    opacity: 0.36;
+  18% {
+    opacity: 0.38;
   }
-  70% {
+  72% {
     opacity: 0.28;
   }
   100% {
@@ -4630,27 +4878,29 @@ body {
 }
 
 .boot-logo-badge {
-  width: 92px;
-  height: 92px;
-  border-radius: 26px;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
   background: var(--duo-green);
-  box-shadow: 0 9px 0 var(--duo-green-lip), 0 22px 44px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 9px 0 var(--duo-green-lip), 0 22px 46px rgba(0, 0, 0, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: bootBadgeDrop 640ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+  animation:
+    bootBadgeDrop 760ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both,
+    bootBadgeFloat 2200ms 760ms ease-in-out infinite alternate;
 }
 
 .boot-logo-img {
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   display: block;
 }
 
 @keyframes bootBadgeDrop {
   0% {
     opacity: 0;
-    transform: translateY(-56px) scale(0.68) rotate(-8deg);
+    transform: translateY(-64px) scale(0.68) rotate(-8deg);
   }
   65% {
     opacity: 1;
@@ -4662,15 +4912,20 @@ body {
   }
 }
 
+@keyframes bootBadgeFloat {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-7px); }
+}
+
 .boot-title {
-  font-size: 40px;
+  font-size: 42px;
   font-weight: 900;
   letter-spacing: -0.025em;
   color: var(--ink-strong);
   display: inline-flex;
   align-items: baseline;
   line-height: 1;
-  animation: bootTitleRise 520ms 140ms var(--ease-smooth) both;
+  animation: bootTitleRise 620ms 200ms var(--ease-smooth) both;
 }
 
 .fainted-xx-boot {
@@ -4691,31 +4946,41 @@ body {
 }
 
 .boot-progress-track {
-  width: 176px;
-  height: 10px;
+  width: min(220px, 66vw);
+  height: 11px;
   border-radius: 999px;
   background: var(--surface-soft);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.14);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.16);
   overflow: hidden;
-  animation: bootTitleRise 420ms 200ms var(--ease-smooth) both;
+  animation: bootTitleRise 520ms 280ms var(--ease-smooth) both;
 }
 
 .boot-progress-fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: var(--duo-green);
+  background: linear-gradient(90deg, var(--duo-green) 0%, var(--duo-green-hover) 100%);
   box-shadow: inset 0 -2px 0 var(--duo-green-lip);
-  animation: bootBarFill 1120ms 120ms var(--ease-smooth) forwards;
+  animation: bootBarFill 3350ms 180ms cubic-bezier(0.32, 0.08, 0.2, 1) forwards;
 }
 
 @keyframes bootBarFill {
   0% { width: 0%; }
-  45% { width: 62%; }
+  30% { width: 34%; }
+  62% { width: 70%; }
+  88% { width: 92%; }
   100% { width: 100%; }
 }
 
-/* ── Falling & Clashing Pieces Route Transition ── */
+.boot-status-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  letter-spacing: 0.03em;
+  animation: bootTitleRise 520ms 380ms var(--ease-smooth) both;
+}
+
+/* ── Falling & Clashing Pieces Route Transition (4s, theme-aware) ── */
 .route-transition {
   position: fixed;
   inset: 0;
@@ -4726,14 +4991,26 @@ body {
   justify-content: center;
   overflow: hidden;
   pointer-events: all;
-  animation: rtCurtain 660ms var(--ease-smooth) both;
+  animation: rtCurtain 4000ms var(--ease-smooth) both;
 }
 
 @keyframes rtCurtain {
   0% { opacity: 0; }
-  24% { opacity: 1; }
-  74% { opacity: 1; }
+  9% { opacity: 1; }
+  88% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+.rt-ambient-orb {
+  position: absolute;
+  width: min(500px, 86vw);
+  height: min(500px, 86vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--duo-gold) 0%, transparent 66%);
+  opacity: 0.14;
+  filter: blur(26px);
+  animation: ambientPulse 2000ms ease-in-out infinite alternate;
+  pointer-events: none;
 }
 
 .rt-rain {
@@ -4744,8 +5021,9 @@ body {
 
 .rt-rain-piece {
   position: absolute;
-  top: -80px;
-  animation: rtRainFall 640ms cubic-bezier(0.32, 0.04, 0.65, 1) both;
+  top: -84px;
+  opacity: 0;
+  animation: rtRainFall 2.4s cubic-bezier(0.28, 0.05, 0.56, 1) both;
 }
 
 .rt-piece-svg {
@@ -4758,24 +5036,33 @@ body {
 @keyframes rtRainFall {
   0% {
     opacity: 0;
-    transform: translateY(-30px) rotate(var(--rt-rot-start, -14deg)) scale(0.85);
+    transform: translateY(-30px) rotate(var(--rt-rot-start, -14deg)) scale(0.84);
   }
-  18% {
-    opacity: 0.92;
+  16% {
+    opacity: 0.9;
   }
   82% {
-    opacity: 0.86;
+    opacity: 0.8;
   }
   100% {
     opacity: 0;
-    transform: translateY(112vh) rotate(var(--rt-rot-end, 44deg)) scale(0.95);
+    transform: translateY(112vh) rotate(var(--rt-rot-end, 44deg)) scale(0.96);
   }
+}
+
+.rt-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
 }
 
 .rt-clash-stage {
   position: relative;
   width: 240px;
-  height: 140px;
+  height: 132px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4797,25 +5084,29 @@ body {
 }
 
 .rt-clash-left {
-  animation: rtClashLeft 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rtClashLeft 3800ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .rt-clash-right {
-  animation: rtClashRight 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rtClashRight 3800ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes rtClashLeft {
-  0% { opacity: 0; transform: translateX(-140px) rotate(-26deg) scale(0.8); }
-  36% { opacity: 1; transform: translateX(-18px) rotate(12deg) scale(1.1); }
-  52% { opacity: 1; transform: translateX(-28px) rotate(-6deg) scale(1); }
-  100% { opacity: 0; transform: translateX(-110px) translateY(90px) rotate(-38deg) scale(0.82); }
+  0% { opacity: 0; transform: translateX(-160px) rotate(-26deg) scale(0.82); }
+  16% { opacity: 1; transform: translateX(-70px) rotate(-8deg) scale(0.96); }
+  44% { opacity: 1; transform: translateX(-18px) rotate(12deg) scale(1.1); }
+  54% { opacity: 1; transform: translateX(-38px) rotate(-8deg) scale(1.02); }
+  80% { opacity: 1; transform: translateX(-44px) rotate(-4deg) scale(1); }
+  100% { opacity: 0; transform: translateX(-120px) translateY(70px) rotate(-30deg) scale(0.86); }
 }
 
 @keyframes rtClashRight {
-  0% { opacity: 0; transform: translateX(140px) rotate(26deg) scale(0.8); }
-  36% { opacity: 1; transform: translateX(18px) rotate(-12deg) scale(1.1); }
-  52% { opacity: 1; transform: translateX(28px) rotate(6deg) scale(1); }
-  100% { opacity: 0; transform: translateX(110px) translateY(90px) rotate(38deg) scale(0.82); }
+  0% { opacity: 0; transform: translateX(160px) rotate(26deg) scale(0.82); }
+  16% { opacity: 1; transform: translateX(70px) rotate(8deg) scale(0.96); }
+  44% { opacity: 1; transform: translateX(18px) rotate(-12deg) scale(1.1); }
+  54% { opacity: 1; transform: translateX(38px) rotate(8deg) scale(1.02); }
+  80% { opacity: 1; transform: translateX(44px) rotate(4deg) scale(1); }
+  100% { opacity: 0; transform: translateX(120px) translateY(70px) rotate(30deg) scale(0.86); }
 }
 
 .rt-clash-burst {
@@ -4829,13 +5120,13 @@ body {
 
 .rt-clash-spark {
   position: absolute;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 3px;
   background: var(--duo-gold);
-  box-shadow: 0 0 12px var(--duo-gold);
+  box-shadow: 0 0 14px var(--duo-gold);
   opacity: 0;
-  animation: rtSparkPop 420ms 210ms var(--ease-smooth) both;
+  animation: rtSparkPop 850ms 1620ms var(--ease-smooth) both;
 }
 
 @keyframes rtSparkPop {
@@ -4843,19 +5134,46 @@ body {
     opacity: 0;
     transform: rotate(var(--rt-angle, 0deg)) translateY(0) scale(0.5);
   }
-  25% {
+  20% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: rotate(var(--rt-angle, 0deg)) translateY(-72px) scale(0.3);
+    transform: rotate(var(--rt-angle, 0deg)) translateY(-86px) scale(0.25);
   }
+}
+
+.rt-label {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--ink-strong);
+  animation: bootTitleRise 520ms 140ms var(--ease-smooth) both;
+}
+
+.rt-progress-track {
+  width: min(200px, 62vw);
+  height: 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+}
+
+.rt-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--duo-blue) 0%, var(--duo-green) 100%);
+  animation: bootBarFill 3480ms 160ms cubic-bezier(0.32, 0.08, 0.2, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .boot-fallers,
   .rt-rain,
-  .rt-clash-burst {
+  .rt-clash-burst,
+  .boot-ambient-orb,
+  .rt-ambient-orb {
     display: none;
   }
 }

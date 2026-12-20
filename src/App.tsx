@@ -18,6 +18,7 @@ import { BrawlView } from './components/BrawlView';
 import { PlayModeModal } from './components/PlayModeModal';
 import { BootScreen } from './components/BootScreen';
 import { RouteTransition } from './components/RouteTransition';
+import { useConfirm } from './context/ConfirmContext';
 import { normalizeRoute, useAppRoute, type AppRoute } from './utils/router';
 import { resolveActiveSeason } from './config/seasons';
 import {
@@ -123,13 +124,21 @@ export default function App() {
   const animSeqRef = useRef(0);
   const fxSeqRef = useRef(0);
   const [, forceUpdate] = useState(0);
+  const { requestConfirm } = useConfirm();
   const { route, setRoute, pushRoute } = useAppRoute();
   const hasStarted = route === '/solo';
   const inBrawl = route === '/brawl';
+  const [brawlPlaying, setBrawlPlaying] = useState(false);
+  const allowReloadRef = useRef(false);
   const [bootDone, setBootDone] = useState(false);
-  const [routeTrans, setRouteTrans] = useState<{ active: boolean; seq: number }>({
+  const [routeTrans, setRouteTrans] = useState<{
+    active: boolean;
+    seq: number;
+    destination: AppRoute;
+  }>({
     active: false,
     seq: 0,
+    destination: '/',
   });
   const routeSwapTimerRef = useRef<number | null>(null);
   const routeEndTimerRef = useRef<number | null>(null);
@@ -314,6 +323,48 @@ export default function App() {
   const board = chessRef.current.board();
   const status = getGameStatus(chessRef.current);
   const captured = computeCaptured(chessRef.current);
+  const isInActiveGame =
+    (hasStarted && !status.isGameOver && activeEnd === null) ||
+    (inBrawl && brawlPlaying && activeEnd === null);
+
+  // Guard against accidental reloads while in a game:
+  // - F5 / Ctrl+R / Cmd+R opens the custom Chess Maxx confirmation popup
+  // - Browser reload button / tab close shows the browser's leave prompt
+  useEffect(() => {
+    if (!isInActiveGame) return;
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (allowReloadRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const isF5 = e.key === 'F5';
+      const isModR = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r';
+      if (!isF5 && !isModR) return;
+      e.preventDefault();
+      requestConfirm(
+        {
+          title: 'Reload game?',
+          message: 'This ends your current game.',
+          confirmLabel: 'Reload',
+          variant: 'red',
+        },
+        () => {
+          allowReloadRef.current = true;
+          window.location.reload();
+        },
+      );
+    };
+
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [isInActiveGame, requestConfirm]);
 
   const moveRows = useMemo(() => {
     const rows: {
@@ -365,14 +416,14 @@ export default function App() {
       const reduced =
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const swapDelay = reduced ? 60 : 280;
-      const totalMs = reduced ? 160 : 660;
+      const swapDelay = reduced ? 280 : 1950;
+      const totalMs = reduced ? 650 : 4000;
 
       if (routeSwapTimerRef.current) window.clearTimeout(routeSwapTimerRef.current);
       if (routeEndTimerRef.current) window.clearTimeout(routeEndTimerRef.current);
 
       routeTransSeqRef.current += 1;
-      setRouteTrans({ active: true, seq: routeTransSeqRef.current });
+      setRouteTrans({ active: true, seq: routeTransSeqRef.current, destination: target });
 
       routeSwapTimerRef.current = window.setTimeout(() => {
         if (opts?.fromPop) {
@@ -898,7 +949,11 @@ export default function App() {
       )}
 
       {/* Falling & clashing pieces route transition */}
-      <RouteTransition active={routeTrans.active} seq={routeTrans.seq} />
+      <RouteTransition
+        active={routeTrans.active}
+        seq={routeTrans.seq}
+        destination={routeTrans.destination}
+      />
 
       {/* Subtle fixed build version at top-left */}
       <div className="build-version-tag" aria-label="Build version">
@@ -983,6 +1038,7 @@ export default function App() {
           showPaths={prefs.showPaths}
           onOpenSettings={() => setSettingsOpen(true)}
           onExitToMenu={returnToMenu}
+          onPlayingChange={setBrawlPlaying}
           onChadDefeat={({ score, captures, wave, bestScore, isNewBest }) => {
             // Brawl mode NEVER affects the main Win/Loss streak counter!
             setEndClosing(false);
@@ -1409,7 +1465,12 @@ export default function App() {
       )}
 
       {/* Dramatic Slanted Bottom-Right Streak Banner (main menu only) */}
-      {!hasStarted && !inBrawl && <CornerStreakBadge streaks={streaks} />}
+      {!hasStarted && !inBrawl && (
+        <CornerStreakBadge
+          streaks={streaks}
+          ready={bootDone && !routeTrans.active}
+        />
+      )}
     </main>
     </PieceSetProvider>
   );

@@ -27,6 +27,7 @@ interface BrawlViewProps {
   showPaths: boolean;
   onOpenSettings: () => void;
   onExitToMenu: () => void;
+  onPlayingChange?: (playing: boolean) => void;
   onChadDefeat: (info: {
     score: number;
     captures: number;
@@ -60,6 +61,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   showPaths,
   onOpenSettings,
   onExitToMenu,
+  onPlayingChange,
   onChadDefeat,
 }) => {
   const [phase, setPhase] = useState<'setup' | 'playing'>('setup');
@@ -81,6 +83,14 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   stateRef.current = state;
   phaseRef.current = phase;
   recordsRef.current = records;
+
+  // Report active playing state so App can guard against accidental reloads
+  useEffect(() => {
+    onPlayingChange?.(phase === 'playing' && state.phase !== 'game-over');
+    return () => {
+      onPlayingChange?.(false);
+    };
+  }, [phase, state.phase, onPlayingChange]);
 
   // Clean preview board during setup whenever champion or difficulty changes
   useEffect(() => {

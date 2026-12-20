@@ -142,6 +142,22 @@ export const EndScreen: React.FC<EndScreenProps> = ({
     });
   }, [phase, endCfg, season.fx.victory]);
 
+  const endStreakTarget = isDefeat
+    ? Math.max(1, streaks.currentLoseStreak)
+    : isVictory
+      ? Math.max(1, streaks.currentWinStreak)
+      : streaks.bestWinStreak;
+  const [rollActive, setRollActive] = useState(false);
+
+  useEffect(() => {
+    if (!open || isPreview || brawlSummary || phase === 'draw') {
+      setRollActive(false);
+      return;
+    }
+    const t = window.setTimeout(() => setRollActive(true), 460);
+    return () => window.clearTimeout(t);
+  }, [open, phase, isPreview, brawlSummary, endStreakTarget]);
+
   if (!open || !phase || !endCfg) return null;
 
   return (
@@ -312,14 +328,32 @@ export const EndScreen: React.FC<EndScreenProps> = ({
         {!brawlSummary && (
           <div className="end-bottom-metrics" aria-label="Match streak and record">
             {isDefeat ? (
-              <div className="end-streak-pill streak-loss" aria-label={`Loss streak ${Math.max(1, streaks.currentLoseStreak)}`}>
+              <div className={`end-streak-pill streak-loss${rollActive ? ' pill-rolled' : ''}`} aria-label={`Loss streak ${endStreakTarget}`}>
                 <SkullIcon className="end-pill-icon" />
-                <span className="end-streak-value">{Math.max(1, streaks.currentLoseStreak)}</span>
+                <span className="end-streak-roll-slot">
+                  {rollActive && !isPreview ? (
+                    <span className="end-streak-roll-pair">
+                      <span className="end-streak-value end-roll-old" aria-hidden="true">{Math.max(0, endStreakTarget - 1)}</span>
+                      <span className="end-streak-value end-roll-new">{endStreakTarget}</span>
+                    </span>
+                  ) : (
+                    <span className="end-streak-value">{endStreakTarget}</span>
+                  )}
+                </span>
               </div>
             ) : isVictory ? (
-              <div className="end-streak-pill streak-win" aria-label={`Win streak ${Math.max(1, streaks.currentWinStreak)}`}>
+              <div className={`end-streak-pill streak-win${rollActive ? ' pill-rolled' : ''}`} aria-label={`Win streak ${endStreakTarget}`}>
                 <CrownIcon className="end-pill-icon" />
-                <span className="end-streak-value">{Math.max(1, streaks.currentWinStreak)}</span>
+                <span className="end-streak-roll-slot">
+                  {rollActive && !isPreview ? (
+                    <span className="end-streak-roll-pair">
+                      <span className="end-streak-value end-roll-old" aria-hidden="true">{Math.max(0, endStreakTarget - 1)}</span>
+                      <span className="end-streak-value end-roll-new">{endStreakTarget}</span>
+                    </span>
+                  ) : (
+                    <span className="end-streak-value">{endStreakTarget}</span>
+                  )}
+                </span>
               </div>
             ) : (
               <div className="end-streak-pill streak-draw" aria-label={`Best streak ${streaks.bestWinStreak}`}>
