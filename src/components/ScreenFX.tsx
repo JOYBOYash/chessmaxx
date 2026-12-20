@@ -1,4 +1,10 @@
 import React, { useMemo } from 'react';
+import { DEFAULT_SEASON, type SeasonConfig } from '../config/seasons';
+import {
+  DEFAULT_FX_CONFIG,
+  type FxConfig,
+  type MoveEffectKey,
+} from '../utils/fxConfig';
 import type { MoveGrade } from '../utils/moveEvaluator';
 
 export interface ScreenFXTrigger {
@@ -11,57 +17,76 @@ export interface ScreenFXTrigger {
 
 interface ScreenFXProps {
   effect: ScreenFXTrigger | null;
+  season?: SeasonConfig;
+  fxConfig?: FxConfig;
+}
+
+export function resolveMoveEffectKey(
+  effect: Omit<ScreenFXTrigger, 'key'> | null,
+): MoveEffectKey | null {
+  if (!effect) return null;
+  if (effect.isCheckmate) return 'checkmate';
+  if (effect.grade === 'blunder') return 'blunder';
+  if (effect.grade === 'best') return 'best';
+  if (effect.grade === 'excellent') return 'excellent';
+  if (effect.grade === 'good') return 'good';
+  if (effect.grade === 'miss') return 'miss';
+  if (effect.isCheck) return 'check';
+  return null;
 }
 
 /**
- * Escalating full-viewport dopamine FX overlay (always `pointer-events: none`):
- * - Best (Blue):      HEAVIEST burst (42 sparks + light sweep + aurora wash + punch stamp)
- * - Excellent (Gold): Heavy golden spark shower (28 sparks + gleam + warm wash + stamp)
- * - Good (Green):     Pleasant light green burst (12 sparks + soft pulse + stamp)
- * - Miss (Yellow):    Quick yellow warning flash + stamp
- * - Blunder (Red):    Full-screen blood-red pulsing wash + bold crimson stamp
- * - Default:          Nothing happens!
- * - Checkmate:        Massive celebration confetti & spark shower
+ * Escalating full-viewport dopamine FX overlay (always `pointer-events: none`),
+ * individually customizable per move grade & event via Settings -> Effects.
  */
-export const ScreenFX: React.FC<ScreenFXProps> = ({ effect }) => {
+export const ScreenFX: React.FC<ScreenFXProps> = ({
+  effect,
+  season = DEFAULT_SEASON,
+  fxConfig = DEFAULT_FX_CONFIG,
+}) => {
+  const effectKey = resolveMoveEffectKey(effect);
+  const cfg = effectKey ? fxConfig.moves[effectKey] : null;
+
   const particles = useMemo(() => {
-    if (!effect) return [];
-    const g = effect.grade;
-    const isPositive =
-      g === 'good' || g === 'excellent' || g === 'best' || Boolean(effect.isCheckmate);
-    if (!isPositive) return [];
+    if (!effect || !effectKey || !cfg) return [];
+    const hasSparks =
+      effectKey === 'best' ||
+      effectKey === 'excellent' ||
+      effectKey === 'good' ||
+      effectKey === 'checkmate';
+    if (!hasSparks || cfg.sparkCount <= 0) return [];
 
-    // Escalating particle count: better move = bigger dopamine hit!
-    const count = effect.isCheckmate
-      ? 48
-      : g === 'best'
-        ? 40
-        : g === 'excellent'
-          ? 26
-          : 12;
-
-    const palette = effect.isCheckmate
-      ? ['#1cb0f6', '#f5b400', '#58cc02', '#ffffff', '#67d4ff']
-      : g === 'best'
-        ? ['#1cb0f6', '#5ad6ff', '#a8ecff', '#ffffff', '#ffe033']
-        : g === 'excellent'
-          ? ['#f5b400', '#ffd84d', '#fff0a6', '#ffffff']
-          : ['#58cc02', '#8ee642', '#d2f7ab'];
+    const count = Math.max(0, Math.round(cfg.sparkCount));
+    const palette =
+      effectKey === 'checkmate'
+        ? season.fx.victory
+        : effectKey === 'best'
+          ? season.fx.best
+          : effectKey === 'excellent'
+            ? season.fx.excellent
+            : season.fx.good;
 
     return Array.from({ length: count }, (_, i) => {
       const seed = (i * 97 + effect.key * 31) % 1000;
-      const angle = ((i / count) * 360 + (seed % 18)) * (Math.PI / 180);
-      const dist = g === 'good' ? 14 + (seed % 20) : g === 'excellent' ? 20 + (seed % 32) : 26 + (seed % 44);
+      const angle = ((i / Math.max(1, count)) * 360 + (seed % 18)) * (Math.PI / 180);
+      const dist =
+        effectKey === 'good'
+          ? 14 + (seed % 20)
+          : effectKey === 'excellent'
+            ? 20 + (seed % 32)
+            : 26 + (seed % 44);
       const tx = Math.cos(angle) * dist;
       const ty = Math.sin(angle) * dist;
       const startX = 20 + ((i * 29 + effect.key * 17) % 60);
       const startY = 18 + ((i * 43 + effect.key * 23) % 64);
-      const baseSize = g === 'good' ? 6 : g === 'excellent' ? 8 : 9;
-      const size = baseSize + (seed % 9);
-      const delay = seed % 160;
-      const dur = g === 'good' ? 640 + (seed % 260) : 780 + (seed % 460);
+      const baseSize = effectKey === 'good' ? 6 : effectKey === 'excellent' ? 8 : 9;
+      const size = (baseSize + (seed % 9)) * cfg.sparkSizeScale;
+      const delay = (seed % 160) * cfg.durationScale;
+      const dur =
+        (effectKey === 'good' ? 640 + (seed % 260) : 780 + (seed % 460)) *
+        cfg.durationScale;
       const rot = ((seed % 360) - 180) * 1.8;
-      const isDiamond = i % 2 === 0 && g !== 'good';
+      const isDiamond = i % 2 === 0 && effectKey !== 'good';
       return {
         id: `${effect.key}-${i}`,
         color: palette[i % palette.length],
@@ -70,55 +95,67 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({ effect }) => {
         tx: `${tx}vw`,
         ty: `${ty}vh`,
         size: `${size}px`,
-        delay: `${delay}ms`,
-        dur: `${dur}ms`,
+        delay: `${Math.round(delay)}ms`,
+        dur: `${Math.round(dur)}ms`,
         rot: `${rot}deg`,
         isDiamond,
       };
     });
-  }, [effect]);
+  }, [effect, effectKey, cfg, season.fx]);
 
-  if (!effect) return null;
+  if (!effect || !effectKey || !cfg) return null;
 
-  const g = effect.grade;
-  const isBlunder = g === 'blunder';
-  const isMiss = g === 'miss';
-  const isBest = g === 'best' && !effect.isCheckmate;
-  const isExcellent = g === 'excellent';
-  const isGood = g === 'good';
-  const isCheckmate = Boolean(effect.isCheckmate);
-  const isCheckOnly = Boolean(effect.isCheck && !isBlunder && !isCheckmate);
+  const stampCls =
+    effectKey === 'checkmate'
+      ? 'fx-stamp-mate'
+      : effectKey === 'blunder'
+        ? 'fx-stamp-blunder'
+        : effectKey === 'best'
+          ? 'fx-stamp-best'
+          : effectKey === 'excellent'
+            ? 'fx-stamp-excellent'
+            : effectKey === 'good'
+              ? 'fx-stamp-good'
+              : effectKey === 'miss'
+                ? 'fx-stamp-miss'
+                : 'fx-stamp-check';
 
-  // Default move with no check/mate does nothing at all
-  if (!isBlunder && !isMiss && !isBest && !isExcellent && !isGood && !isCheckmate && !isCheckOnly) {
-    return null;
-  }
+  const washCls =
+    effectKey === 'checkmate'
+      ? 'fx-wash-mate'
+      : effectKey === 'blunder'
+        ? 'fx-wash-blunder'
+        : effectKey === 'best'
+          ? 'fx-wash-best'
+          : effectKey === 'excellent'
+            ? 'fx-wash-excellent'
+            : effectKey === 'good'
+              ? 'fx-wash-good'
+              : effectKey === 'miss'
+                ? 'fx-wash-miss'
+                : 'fx-wash-check';
 
-  const stamp = isCheckmate
-    ? { text: 'CHECKMATE!', cls: 'fx-stamp-mate' }
-    : isBlunder
-      ? { text: 'BLUNDER!!', cls: 'fx-stamp-blunder' }
-      : isBest
-        ? { text: 'BEST MOVE!', cls: 'fx-stamp-best' }
-        : isExcellent
-          ? { text: 'EXCELLENT!', cls: 'fx-stamp-excellent' }
-          : isGood
-            ? { text: 'GOOD', cls: 'fx-stamp-good' }
-            : isMiss
-              ? { text: 'MISS!', cls: 'fx-stamp-miss' }
-              : null;
+  const labelText = cfg.label.trim();
 
   return (
-    <div key={`sfx-${effect.key}`} className="screen-fx-root" aria-hidden="true">
-      {isBlunder && <div className="fx-wash fx-wash-blunder" />}
-      {isMiss && <div className="fx-wash fx-wash-miss" />}
-      {isBest && <div className="fx-wash fx-wash-best" />}
-      {isExcellent && <div className="fx-wash fx-wash-excellent" />}
-      {isGood && <div className="fx-wash fx-wash-good" />}
-      {isCheckOnly && <div className="fx-wash fx-wash-check" />}
-      {isCheckmate && <div className="fx-wash fx-wash-mate" />}
+    <div
+      key={`sfx-${effect.key}`}
+      className="screen-fx-root"
+      aria-hidden="true"
+      style={{
+        ['--fx-wash-opacity' as string]: String(Math.min(1, cfg.washIntensity)),
+        ['--fx-wash-filter' as string]:
+          cfg.washIntensity > 1 ? `saturate(${cfg.washIntensity})` : 'none',
+        ['--fx-dur-scale' as string]: String(cfg.durationScale),
+        ['--fx-stamp-scale' as string]: String(cfg.stampScale),
+        ['--fx-stamp-top' as string]: `${cfg.stampTopPercent}%`,
+      }}
+    >
+      <div className={`fx-wash ${washCls}`} />
 
-      {(isBest || isExcellent || isCheckmate) && <div className="fx-light-sweep" />}
+      {(effectKey === 'best' || effectKey === 'excellent' || effectKey === 'checkmate') && (
+        <div className="fx-light-sweep" />
+      )}
 
       {particles.length > 0 && (
         <div className="fx-sparks-layer">
@@ -143,9 +180,9 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({ effect }) => {
         </div>
       )}
 
-      {stamp && (
-        <div className={`fx-stamp ${stamp.cls}`}>
-          <span>{stamp.text}</span>
+      {labelText && (
+        <div className={`fx-stamp ${stampCls}`}>
+          <span>{labelText}</span>
         </div>
       )}
     </div>

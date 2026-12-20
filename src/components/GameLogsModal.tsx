@@ -1,9 +1,13 @@
 import React, { useEffect } from 'react';
 import type { GameLogEntry } from '../utils/gameLogs';
+import type { StreakStats } from '../utils/streaks';
+import { ActionButton } from './ActionButton';
+import { CrownIcon, SkullIcon, TrophyIcon } from './StatIcons';
 
 interface GameLogsModalProps {
   open: boolean;
   logs: GameLogEntry[];
+  streaks?: StreakStats;
   onClear: () => void;
   onClose: () => void;
 }
@@ -21,6 +25,7 @@ function formatWhen(timestamp: number): string {
 export const GameLogsModal: React.FC<GameLogsModalProps> = ({
   open,
   logs,
+  streaks,
   onClear,
   onClose,
 }) => {
@@ -60,6 +65,25 @@ export const GameLogsModal: React.FC<GameLogsModalProps> = ({
             </svg>
           </button>
         </div>
+
+        {streaks && (streaks.totalWins > 0 || streaks.totalLosses > 0 || streaks.totalDraws > 0) && (
+          <div className="logs-stats-bar" aria-label="Match streak summary">
+            <span className="logs-stat-item logs-item-crown" aria-label={`Wins: ${streaks.totalWins}`} title="Wins">
+              <CrownIcon className="logs-stat-icon" />
+              <span className="logs-stat-val">{streaks.totalWins}</span>
+            </span>
+            <span className="logs-stat-divider" aria-hidden="true" />
+            <span className="logs-stat-item logs-item-skull" aria-label={`Losses: ${streaks.totalLosses}`} title="Losses">
+              <SkullIcon className="logs-stat-icon" />
+              <span className="logs-stat-val">{streaks.totalLosses}</span>
+            </span>
+            <span className="logs-stat-divider" aria-hidden="true" />
+            <span className="logs-stat-item logs-item-trophy" aria-label={`Best streak: ${streaks.bestWinStreak}`} title="Best Streak">
+              <TrophyIcon className="logs-stat-icon" />
+              <span className="logs-stat-val">{streaks.bestWinStreak}</span>
+            </span>
+          </div>
+        )}
 
         <div className="logs-body">
           {logs.length === 0 ? (
@@ -108,9 +132,18 @@ export const GameLogsModal: React.FC<GameLogsModalProps> = ({
 
         <div className="modal-actions">
           {logs.length > 0 && (
-            <button type="button" className="btn-secondary modal-btn btn-quit" onClick={onClear}>
+            <ActionButton
+              className="btn-secondary modal-btn btn-quit"
+              confirm={{
+                title: 'Clear game logs?',
+                message: 'All saved match history will be permanently removed.',
+                confirmLabel: 'Clear Logs',
+                variant: 'red',
+              }}
+              onAction={onClear}
+            >
               Clear
-            </button>
+            </ActionButton>
           )}
           <button type="button" className="btn-play-solid modal-btn" onClick={onClose}>
             Done

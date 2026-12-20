@@ -3,10 +3,25 @@ import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import { ChessBoard, type LastMoveInfo } from './components/ChessBoard';
 import { ChessPiece } from './components/ChessPiece';
 import { FallenPile } from './components/FallenPile';
-import { ScreenFX, type ScreenFXTrigger } from './components/ScreenFX';
-import { ConfirmDialog } from './components/ConfirmDialog';
+import {
+  ScreenFX,
+  resolveMoveEffectKey,
+  type ScreenFXTrigger,
+} from './components/ScreenFX';
+import { EndScreen, type EndPhase } from './components/EndScreen';
+import { ActionButton } from './components/ActionButton';
+import { CornerStreakBadge } from './components/CornerStreakBadge';
 import { SettingsModal } from './components/SettingsModal';
 import { GameLogsModal } from './components/GameLogsModal';
+import { resolveActiveSeason } from './config/seasons';
+import type { EndReason } from './utils/endQuotes';
+import {
+  loadFxConfig,
+  saveFxConfig,
+  type EndEffectKey,
+  type FxConfig,
+  type MoveEffectKey,
+} from './utils/fxConfig';
 import { computeCaptured, getGameStatus } from './utils/gameHelpers';
 import { evaluatePlayedMove, type HintMoveOption, type MoveEvaluation } from './utils/moveEvaluator';
 import {
@@ -21,6 +36,11 @@ import {
   type GameLogEntry,
 } from './utils/gameLogs';
 import {
+  loadStreaks,
+  recordMatchResult,
+  type StreakStats,
+} from './utils/streaks';
+import {
   playCaptureSound,
   playCastleSound,
   playCheckSound,
@@ -34,6 +54,16 @@ import {
 } from './sound';
 
 type GameMode = 'solo' | 'vs-player';
+
+interface EndScreenState {
+  phase: EndPhase;
+  reason: EndReason;
+  movesCount: number;
+  subtitle?: string;
+  whiteScore: number;
+  blackScore: number;
+  isPreview?: boolean;
+}
 
 /**
  * Playful fainted-eyes `xx` + tiny wavy mouth mark for the "Chess Maxx" wordmark.
@@ -84,8 +114,13 @@ export default function App() {
   const [prefs, setPrefs] = useState<GamePrefs>(() => loadPrefs());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [fxConfig, setFxConfig] = useState<FxConfig>(() => loadFxConfig());
+  const [previewFxOverride, setPreviewFxOverride] = useState<FxConfig | null>(null);
+  const [activeShakeScale, setActiveShakeScale] = useState(1);
   const [gameLogs, setGameLogs] = useState<GameLogEntry[]>(() => loadGameLogs());
-  const [pendingConfirm, setPendingConfirm] = useState<'new' | 'quit' | null>(null);
+  const [streaks, setStreaks] = useState<StreakStats>(() => loadStreaks());
+  const [activeEnd, setActiveEnd] = useState<EndScreenState | null>(null);
+  const [endClosing, setEndClosing] = useState(false);
   const [guidanceOn, setGuidanceOn] = useState(false);
   const [hintMoves, setHintMoves] = useState<HintMoveOption[]>([]);
   const hintFenRef = useRef<string>('');
@@ -94,6 +129,9 @@ export default function App() {
   const movesEndRef = useRef<HTMLDivElement>(null);
   const fxClearTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
+  const endStartTimerRef = useRef<number | null>(null);
+  const endCloseTimerRef = useRef<number | null>(null);
+  const season = useMemo(() => resolveActiveSeason(), []);
 
   // Sync persisted Sound preference into the audio engine
   useEffect(() => {
@@ -116,23 +154,37 @@ export default function App() {
     };
   }, []);
 
+  const handleFxConfigChange = (next: FxConfig) => {
+    setFxConfig(next);
+    saveFxConfig(next);
+  };
+
   const triggerFX = useCallback(
-    (payload: Omit<ScreenFXTrigger, 'key'>) => {
-      if (!prefs.specialEffects) {
+    (payload: Omit<ScreenFXTrigger, 'key'>, forceConfig?: FxConfig) => {
+      if (!forceConfig && !prefs.specialEffects) {
         setScreenFX(null);
         setStageShake('none');
         return;
       }
+      const cfgSource = forceConfig ?? fxConfig;
+      const moveKey = resolveMoveEffectKey(payload);
+      const moveCfg = moveKey ? cfgSource.moves[moveKey] : null;
+      const shakeVal = moveCfg ? moveCfg.shakeScale : 0.8;
+      const durScale = moveCfg ? moveCfg.durationScale : 1;
+
+      setPreviewFxOverride(forceConfig ?? null);
+      setActiveShakeScale(shakeVal);
+
       fxSeqRef.current += 1;
       const key = fxSeqRef.current;
       setScreenFX({ ...payload, key });
 
       if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
-      if (payload.grade === 'blunder' || payload.isCheckmate) {
+      if (shakeVal > 0 && (payload.grade === 'blunder' || payload.isCheckmate)) {
         setStageShake('none');
         requestAnimationFrame(() => setStageShake('heavy'));
         shakeTimerRef.current = window.setTimeout(() => setStageShake('none'), 520);
-      } else if (payload.grade === 'miss' || payload.isCheck || payload.isCapture) {
+      } else if (shakeVal > 0 && (payload.grade === 'miss' || payload.isCheck || payload.isCapture)) {
         setStageShake('none');
         requestAnimationFrame(() => setStageShake('soft'));
         shakeTimerRef.current = window.setTimeout(() => setStageShake('none'), 280);
@@ -143,19 +195,28 @@ export default function App() {
       if (fxClearTimerRef.current) window.clearTimeout(fxClearTimerRef.current);
       fxClearTimerRef.current = window.setTimeout(() => {
         setScreenFX((prev) => (prev?.key === key ? null : prev));
-      }, 1750);
+        setPreviewFxOverride(null);
+      }, Math.round(1750 * durScale));
     },
-    [prefs.specialEffects],
+    [prefs.specialEffects, fxConfig],
   );
 
-  const handleSavePrefs = (next: GamePrefs) => {
-    setPrefs(next);
-    savePrefs(next);
-    setSoundMuted(!next.soundEnabled);
-    if (!next.specialEffects) {
+  const handleSavePrefsAndFx = (nextPrefs: GamePrefs, nextFx: FxConfig) => {
+    setPrefs(nextPrefs);
+    savePrefs(nextPrefs);
+    setSoundMuted(!nextPrefs.soundEnabled);
+    setFxConfig(nextFx);
+    saveFxConfig(nextFx);
+    if (!nextPrefs.specialEffects) {
       setScreenFX(null);
       setStageShake('none');
     }
+  };
+
+  const handlePreviewMoveFromSettings = (key: MoveEffectKey, draftFx: FxConfig) => {
+    if (key === 'checkmate') triggerFX({ isCheckmate: true }, draftFx);
+    else if (key === 'check') triggerFX({ isCheck: true }, draftFx);
+    else triggerFX({ grade: key }, draftFx);
   };
 
   const rerender = () => forceUpdate((n) => n + 1);
@@ -188,7 +249,27 @@ export default function App() {
     movesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [moveHistory.length]);
 
-  const resetBoardState = () => {
+  const clearEndTimers = useCallback(() => {
+    if (endStartTimerRef.current) {
+      window.clearTimeout(endStartTimerRef.current);
+      endStartTimerRef.current = null;
+    }
+    if (endCloseTimerRef.current) {
+      window.clearTimeout(endCloseTimerRef.current);
+      endCloseTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearEndTimers();
+      if (fxClearTimerRef.current) window.clearTimeout(fxClearTimerRef.current);
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, [clearEndTimers]);
+
+  const resetBoardState = useCallback(() => {
+    clearEndTimers();
     chessRef.current.reset();
     animSeqRef.current = 0;
     loggedGameRef.current = false;
@@ -198,8 +279,54 @@ export default function App() {
     setHintMoves([]);
     setScreenFX(null);
     setStageShake('none');
+    setActiveEnd(null);
+    setEndClosing(false);
     setFlipped(false);
-  };
+  }, [clearEndTimers]);
+
+  const returnToMenu = useCallback(() => {
+    resetBoardState();
+    setHasStarted(false);
+    setShowVsNotice(false);
+    setGuidanceOn(false);
+    setGameMode('solo');
+    rerender();
+  }, [resetBoardState]);
+
+  const handleContinueEndScreen = useCallback(() => {
+    if (!activeEnd || endClosing) return;
+    setEndClosing(true);
+    if (endCloseTimerRef.current) window.clearTimeout(endCloseTimerRef.current);
+    const wasPreview = Boolean(activeEnd.isPreview);
+    const transitionMs = fxConfig.ends[activeEnd.phase].transitionMs;
+    endCloseTimerRef.current = window.setTimeout(() => {
+      setEndClosing(false);
+      setActiveEnd(null);
+      if (!wasPreview) {
+        returnToMenu();
+      }
+    }, transitionMs);
+  }, [activeEnd, endClosing, fxConfig.ends, returnToMenu]);
+
+  const handlePreviewEndFromSettings = useCallback(
+    (phase: EndEffectKey, draftFx: FxConfig) => {
+      clearEndTimers();
+      setFxConfig(draftFx);
+      saveFxConfig(draftFx);
+      setSettingsOpen(false);
+      setEndClosing(false);
+      setScreenFX(null);
+      setActiveEnd({
+        phase,
+        reason: 'preview',
+        movesCount: Math.max(8, Math.ceil(moveHistory.length / 2)),
+        whiteScore: Math.max(captured.whiteScore, 14),
+        blackScore: Math.max(captured.blackScore, 9),
+        isPreview: true,
+      });
+    },
+    [clearEndTimers, captured.whiteScore, captured.blackScore, moveHistory.length],
+  );
 
   const handlePlaySolo = () => {
     playStartSound();
@@ -225,18 +352,48 @@ export default function App() {
     rerender();
   };
 
-  const handleQuit = () => {
-    resetBoardState();
-    setHasStarted(false);
-    setShowVsNotice(false);
-    setGuidanceOn(false);
-    setGameMode('solo');
-    rerender();
+  const handleResign = () => {
+    clearEndTimers();
+    const winnerCode = status.turn === 'w' ? 'b' : 'w';
+    const capSummary = computeCaptured(chessRef.current);
+    const totalMoves = Math.ceil(moveHistory.length / 2);
+
+    playGameOverSound(false);
+
+    if (!loggedGameRef.current) {
+      loggedGameRef.current = true;
+      setGameLogs(
+        appendGameLog({
+          winner: winnerCode,
+          reason: 'Resignation',
+          whiteScore: capSummary.whiteScore,
+          blackScore: capSummary.blackScore,
+          moves: totalMoves,
+        }),
+      );
+      setStreaks(recordMatchResult('loss'));
+    }
+
+    setHintMoves([]);
+    setScreenFX(null);
+    setStageShake('none');
+    setEndClosing(false);
+    setActiveEnd({
+      phase: 'defeat',
+      reason: 'resign',
+      movesCount: totalMoves,
+      subtitle: 'You resigned',
+      whiteScore: capSummary.whiteScore,
+      blackScore: capSummary.blackScore,
+    });
   };
 
   const handleUndo = () => {
     const undone = chessRef.current.undo();
     if (!undone) return;
+    clearEndTimers();
+    setActiveEnd(null);
+    setEndClosing(false);
     playUndoSound();
     const historyVerbose = chessRef.current.history({ verbose: true });
     const prev = historyVerbose[historyVerbose.length - 1];
@@ -330,6 +487,35 @@ export default function App() {
                 moves: Math.ceil(moveNumber / 2),
               }),
             );
+            setStreaks(
+              recordMatchResult(nextStatus.isDraw ? 'draw' : 'win'),
+            );
+
+            clearEndTimers();
+            // Single clean end screen (no double Victory + Defeat in Solo mode!)
+            const endState: EndScreenState = nextStatus.isDraw
+              ? {
+                  phase: 'draw',
+                  reason: 'draw',
+                  movesCount: Math.ceil(moveNumber / 2),
+                  subtitle: nextStatus.subline,
+                  whiteScore: capSummary.whiteScore,
+                  blackScore: capSummary.blackScore,
+                }
+              : {
+                  phase: 'victory',
+                  reason: 'checkmate',
+                  movesCount: Math.ceil(moveNumber / 2),
+                  subtitle: `${nextStatus.winner === 'w' ? 'White' : 'Black'} Wins`,
+                  whiteScore: capSummary.whiteScore,
+                  blackScore: capSummary.blackScore,
+                };
+
+            endStartTimerRef.current = window.setTimeout(() => {
+              setScreenFX(null);
+              setEndClosing(false);
+              setActiveEnd(endState);
+            }, 950);
           }
         } else if (isPromotion) {
           playPromoteSound();
@@ -431,7 +617,7 @@ export default function App() {
         return false;
       }
     },
-    [gameMode, prefs.moveGuidance, prefs.specialEffects, triggerFX],
+    [clearEndTimers, gameMode, prefs.moveGuidance, prefs.specialEffects, triggerFX],
   );
 
   const handleInteractBeforePlay = useCallback(() => {
@@ -535,43 +721,51 @@ export default function App() {
 
   return (
     <main className="app-viewport">
-      {/* Full-screen dramatic FX layer (controlled by Special Effects setting) */}
-      {prefs.specialEffects && <ScreenFX effect={screenFX} />}
+      {/* Full-screen dramatic FX layer (always renders during live Settings preview) */}
+      {(prefs.specialEffects || previewFxOverride !== null) && (
+        <ScreenFX
+          effect={screenFX}
+          season={season}
+          fxConfig={previewFxOverride ?? fxConfig}
+        />
+      )}
 
-      {/* Settings modal (local persisted preferences) */}
+      {/* Dramatic full-screen DEFEAT / VICTORY / DRAW ending overlay */}
+      <EndScreen
+        open={activeEnd !== null}
+        phase={activeEnd?.phase ?? null}
+        reason={activeEnd?.reason}
+        movesCount={activeEnd?.movesCount}
+        closing={endClosing}
+        isPreview={Boolean(activeEnd?.isPreview)}
+        subtitle={activeEnd?.subtitle ?? ''}
+        season={season}
+        streaks={streaks}
+        fxConfig={fxConfig}
+        whiteScore={activeEnd?.whiteScore ?? captured.whiteScore}
+        blackScore={activeEnd?.blackScore ?? captured.blackScore}
+        onUpdateFx={handleFxConfigChange}
+        onContinue={handleContinueEndScreen}
+      />
+
+      {/* Settings modal (General + Effects customization) */}
       <SettingsModal
         open={settingsOpen}
         prefs={prefs}
-        onSave={handleSavePrefs}
+        fxConfig={fxConfig}
+        onSave={handleSavePrefsAndFx}
+        onPreviewMove={handlePreviewMoveFromSettings}
+        onPreviewEnd={handlePreviewEndFromSettings}
         onClose={() => setSettingsOpen(false)}
       />
 
-      {/* Game Logs popup (previous game scores & winners) */}
+      {/* Game Logs popup (previous game scores, winners & streaks) */}
       <GameLogsModal
         open={logsOpen}
         logs={gameLogs}
+        streaks={streaks}
         onClear={() => setGameLogs(clearGameLogs())}
         onClose={() => setLogsOpen(false)}
-      />
-
-      {/* Confirmation popup for New / Quit */}
-      <ConfirmDialog
-        open={pendingConfirm !== null}
-        title={pendingConfirm === 'quit' ? 'Quit to menu?' : 'Start a new game?'}
-        message={
-          pendingConfirm === 'quit'
-            ? 'Your current match progress will be lost.'
-            : 'Your current match progress will be reset.'
-        }
-        confirmLabel={pendingConfirm === 'quit' ? 'Quit' : 'New Game'}
-        confirmVariant={pendingConfirm === 'quit' ? 'red' : 'green'}
-        onCancel={() => setPendingConfirm(null)}
-        onConfirm={() => {
-          const action = pendingConfirm;
-          setPendingConfirm(null);
-          if (action === 'quit') handleQuit();
-          else if (action === 'new') handleNewGame();
-        }}
       />
 
       <div
@@ -583,6 +777,9 @@ export default function App() {
         ]
           .filter(Boolean)
           .join(' ')}
+        style={{
+          ['--shake-scale' as string]: String(activeShakeScale),
+        }}
       >
         {/* Dominant Chess Board + Side Broken-Pieces Graveyards */}
         <section className="board-column" aria-label="Chess board">
@@ -700,9 +897,6 @@ export default function App() {
                       <path d="M17 6h3v1a3 3 0 0 1-3 3" />
                     </svg>
                     <span>Game Logs</span>
-                    {gameLogs.length > 0 && (
-                      <span className="utility-count">{gameLogs.length}</span>
-                    )}
                   </button>
 
                   <button
@@ -895,9 +1089,9 @@ export default function App() {
                     <button
                       type="button"
                       className="btn-secondary btn-quit"
-                      onClick={() => setPendingConfirm('quit')}
+                      onClick={returnToMenu}
                     >
-                      Quit
+                      Menu
                     </button>
                   </div>
                 </div>
@@ -934,28 +1128,41 @@ export default function App() {
                       {guidanceIcon}
                     </button>
                   )}
-                  <button
-                    type="button"
+                  <ActionButton
                     className="btn-secondary btn-reset"
-                    onClick={() => setPendingConfirm('new')}
                     title="Start new game"
+                    confirm={{
+                      title: 'Start a new game?',
+                      message: 'Your current match progress will be reset.',
+                      confirmLabel: 'New Game',
+                      variant: 'green',
+                    }}
+                    onAction={handleNewGame}
                   >
                     New
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary btn-quit"
-                    onClick={() => setPendingConfirm('quit')}
-                    title="Quit to menu"
+                  </ActionButton>
+                  <ActionButton
+                    className="btn-secondary btn-resign-solid"
+                    title="Resign match"
+                    confirm={{
+                      title: 'Resign match?',
+                      message: 'Forfeit this game and record a defeat?',
+                      confirmLabel: 'Resign',
+                      variant: 'red',
+                    }}
+                    onAction={handleResign}
                   >
-                    Quit
-                  </button>
+                    Resign
+                  </ActionButton>
                 </div>
               )}
             </div>
           )}
         </aside>
       </div>
+
+      {/* Dramatic Diagonal Corner Streak Triangle (main menu only) */}
+      {!hasStarted && <CornerStreakBadge streaks={streaks} />}
     </main>
   );
 }

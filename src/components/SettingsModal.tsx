@@ -1,24 +1,55 @@
 import React, { useEffect, useState } from 'react';
 import type { GamePrefs } from '../utils/prefs';
+import {
+  EFFECT_META,
+  END_EFFECT_KEYS,
+  MOVE_EFFECT_KEYS,
+  cloneFxConfig,
+  isEndEffectKey,
+  resetSingleEffect,
+  type EffectKey,
+  type EndEffectKey,
+  type FxConfig,
+  type MoveEffectKey,
+} from '../utils/fxConfig';
+import { EffectControls } from './EffectControls';
 
 interface SettingsModalProps {
   open: boolean;
   prefs: GamePrefs;
-  onSave: (next: GamePrefs) => void;
+  fxConfig: FxConfig;
+  initialTab?: 'general' | 'effects';
+  initialEffect?: EffectKey;
+  onSave: (nextPrefs: GamePrefs, nextFx: FxConfig) => void;
+  onPreviewMove: (key: MoveEffectKey, draftFx: FxConfig) => void;
+  onPreviewEnd: (key: EndEffectKey, draftFx: FxConfig) => void;
   onClose: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   prefs,
+  fxConfig,
+  initialTab = 'general',
+  initialEffect = 'best',
   onSave,
+  onPreviewMove,
+  onPreviewEnd,
   onClose,
 }) => {
-  const [draft, setDraft] = useState<GamePrefs>(prefs);
+  const [tab, setTab] = useState<'general' | 'effects'>(initialTab);
+  const [selectedEffect, setSelectedEffect] = useState<EffectKey>(initialEffect);
+  const [draftPrefs, setDraftPrefs] = useState<GamePrefs>(prefs);
+  const [draftFx, setDraftFx] = useState<FxConfig>(() => cloneFxConfig(fxConfig));
 
   useEffect(() => {
-    if (open) setDraft(prefs);
-  }, [open, prefs]);
+    if (open) {
+      setDraftPrefs(prefs);
+      setDraftFx(cloneFxConfig(fxConfig));
+      setTab(initialTab);
+      setSelectedEffect(initialEffect);
+    }
+  }, [open, prefs, fxConfig, initialTab, initialEffect]);
 
   useEffect(() => {
     if (!open) return;
@@ -31,10 +62,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!open) return null;
 
+  const handlePreview = (key: EffectKey) => {
+    if (isEndEffectKey(key)) {
+      // Save current draft seamlessly when jumping into full-screen end preview
+      onSave(draftPrefs, draftFx);
+      onPreviewEnd(key, draftFx);
+    } else {
+      onPreviewMove(key, draftFx);
+    }
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
       <div
-        className="modal-card settings-card"
+        className={`modal-card settings-card${tab === 'effects' ? ' settings-card-wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
@@ -57,73 +98,142 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        <div className="settings-list">
-          {/* Sound Toggle */}
-          <div className="setting-row">
-            <div className="setting-copy">
-              <div className="setting-label">Sound</div>
-              <div className="setting-desc">
-                Move, capture, check and grade audio effects
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={draft.soundEnabled}
-              aria-label="Toggle Sound"
-              className={`duo-switch${draft.soundEnabled ? ' switch-on' : ''}`}
-              onClick={() =>
-                setDraft((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-              }
-            >
-              <span className="switch-knob" />
-            </button>
-          </div>
-
-          {/* Special Effects Toggle */}
-          <div className="setting-row">
-            <div className="setting-copy">
-              <div className="setting-label">Special Effects</div>
-              <div className="setting-desc">
-                Screen flashes, sparks, stamps, shake and confetti
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={draft.specialEffects}
-              aria-label="Toggle Special Effects"
-              className={`duo-switch${draft.specialEffects ? ' switch-on' : ''}`}
-              onClick={() =>
-                setDraft((prev) => ({ ...prev, specialEffects: !prev.specialEffects }))
-              }
-            >
-              <span className="switch-knob" />
-            </button>
-          </div>
-
-          {/* Move Guidance Toggle */}
-          <div className="setting-row">
-            <div className="setting-copy">
-              <div className="setting-label">Move Guidance</div>
-              <div className="setting-desc">
-                Best/blunder badges, move banner and eval pips
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={draft.moveGuidance}
-              aria-label="Toggle Move Guidance"
-              className={`duo-switch${draft.moveGuidance ? ' switch-on' : ''}`}
-              onClick={() =>
-                setDraft((prev) => ({ ...prev, moveGuidance: !prev.moveGuidance }))
-              }
-            >
-              <span className="switch-knob" />
-            </button>
-          </div>
+        {/* Clean 2-tab switcher */}
+        <div className="settings-tabs" role="tablist" aria-label="Settings tabs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'general'}
+            className={`settings-tab-btn${tab === 'general' ? ' tab-active' : ''}`}
+            onClick={() => setTab('general')}
+          >
+            General
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'effects'}
+            className={`settings-tab-btn${tab === 'effects' ? ' tab-active' : ''}`}
+            onClick={() => setTab('effects')}
+          >
+            Effects
+          </button>
         </div>
+
+        {tab === 'general' ? (
+          <div className="settings-list">
+            {/* Sound Toggle */}
+            <div className="setting-row">
+              <div className="setting-copy">
+                <div className="setting-label">Sound</div>
+                <div className="setting-desc">
+                  Move, capture, check and grade audio effects
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draftPrefs.soundEnabled}
+                aria-label="Toggle Sound"
+                className={`duo-switch${draftPrefs.soundEnabled ? ' switch-on' : ''}`}
+                onClick={() =>
+                  setDraftPrefs((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              >
+                <span className="switch-knob" />
+              </button>
+            </div>
+
+            {/* Special Effects Toggle */}
+            <div className="setting-row">
+              <div className="setting-copy">
+                <div className="setting-label">Special Effects</div>
+                <div className="setting-desc">
+                  Screen flashes, sparks, stamps, shake and confetti
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draftPrefs.specialEffects}
+                aria-label="Toggle Special Effects"
+                className={`duo-switch${draftPrefs.specialEffects ? ' switch-on' : ''}`}
+                onClick={() =>
+                  setDraftPrefs((prev) => ({ ...prev, specialEffects: !prev.specialEffects }))
+                }
+              >
+                <span className="switch-knob" />
+              </button>
+            </div>
+
+            {/* Move Guidance Toggle */}
+            <div className="setting-row">
+              <div className="setting-copy">
+                <div className="setting-label">Move Guidance</div>
+                <div className="setting-desc">
+                  Best/blunder badges, move banner and eval pips
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draftPrefs.moveGuidance}
+                aria-label="Toggle Move Guidance"
+                className={`duo-switch${draftPrefs.moveGuidance ? ' switch-on' : ''}`}
+                onClick={() =>
+                  setDraftPrefs((prev) => ({ ...prev, moveGuidance: !prev.moveGuidance }))
+                }
+              >
+                <span className="switch-knob" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="settings-effects-body">
+            <div className="fx-selector-group">
+              <div className="fx-selector-label">Move Effects</div>
+              <div className="fx-chip-row">
+                {MOVE_EFFECT_KEYS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`fx-select-chip${selectedEffect === k ? ' fx-chip-active' : ''}`}
+                    onClick={() => setSelectedEffect(k)}
+                  >
+                    {EFFECT_META[k].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="fx-selector-group">
+              <div className="fx-selector-label">End Screens</div>
+              <div className="fx-chip-row">
+                {END_EFFECT_KEYS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`fx-select-chip${selectedEffect === k ? ' fx-chip-active' : ''}`}
+                    onClick={() => setSelectedEffect(k)}
+                  >
+                    {EFFECT_META[k].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <EffectControls
+              effectKey={selectedEffect}
+              config={draftFx}
+              onChange={setDraftFx}
+              onResetEffect={(k) => setDraftFx((prev) => resetSingleEffect(prev, k))}
+              onPreview={handlePreview}
+              previewLabel={
+                isEndEffectKey(selectedEffect) ? 'Preview Screen' : 'Preview Effect'
+              }
+            />
+          </div>
+        )}
 
         <div className="modal-actions">
           <button type="button" className="btn-secondary modal-btn" onClick={onClose}>
@@ -133,7 +243,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             className="btn-play-solid modal-btn"
             onClick={() => {
-              onSave(draft);
+              onSave(draftPrefs, draftFx);
               onClose();
             }}
           >

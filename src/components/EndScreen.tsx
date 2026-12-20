@@ -1,0 +1,309 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import type { SeasonConfig } from '../config/seasons';
+import {
+  DEFAULT_FX_CONFIG,
+  EFFECT_META,
+  resetSingleEffect,
+  type FxConfig,
+} from '../utils/fxConfig';
+import {
+  selectEndQuote,
+  type EndReason,
+} from '../utils/endQuotes';
+import type { StreakStats } from '../utils/streaks';
+import { EffectControls } from './EffectControls';
+import { CrownIcon, SkullIcon, TrophyIcon } from './StatIcons';
+
+export type EndPhase = 'defeat' | 'victory' | 'draw';
+
+interface EndScreenProps {
+  open: boolean;
+  phase: EndPhase | null;
+  reason?: EndReason;
+  movesCount?: number;
+  closing?: boolean;
+  isPreview?: boolean;
+  subtitle?: string;
+  season: SeasonConfig;
+  streaks: StreakStats;
+  fxConfig?: FxConfig;
+  whiteScore: number;
+  blackScore: number;
+  onUpdateFx?: (next: FxConfig) => void;
+  onContinue: () => void;
+}
+
+export const EndScreen: React.FC<EndScreenProps> = ({
+  open,
+  phase,
+  reason = 'checkmate',
+  movesCount = 0,
+  closing = false,
+  isPreview = false,
+  subtitle = '',
+  season,
+  streaks,
+  fxConfig = DEFAULT_FX_CONFIG,
+  whiteScore,
+  blackScore,
+  onUpdateFx,
+  onContinue,
+}) => {
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  useEffect(() => {
+    if (open) setEditorOpen(false);
+  }, [open, phase]);
+
+  useEffect(() => {
+    if (!open || !phase || closing) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        if (e.key === 'Escape') setEditorOpen(false);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (editorOpen) setEditorOpen(false);
+        else onContinue();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        onContinue();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, phase, closing, editorOpen, onContinue]);
+
+  const endCfg = phase ? fxConfig.ends[phase] : null;
+  const isDefeat = phase === 'defeat';
+  const isVictory = phase === 'victory';
+  const fallbackTitle = isDefeat
+    ? season.endCopy.defeat
+    : isVictory
+      ? season.endCopy.victory
+      : season.endCopy.draw;
+  const titleText = endCfg ? endCfg.label.trim() || fallbackTitle : fallbackTitle;
+
+  const quoteData = useMemo(() => {
+    if (!open || !phase) return null;
+    const q = selectEndQuote({
+      phase,
+      reason,
+      movesCount,
+      whiteScore,
+      blackScore,
+      streaks,
+    });
+    return {
+      kicker: subtitle && subtitle !== 'Preview' && !subtitle.startsWith('Preview')
+        ? subtitle
+        : q.kicker,
+      quote: q.quote,
+    };
+    // Lock quote while this end screen remains open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, phase, reason, movesCount]);
+
+  const victorySparks = useMemo(() => {
+    if (phase !== 'victory' || !endCfg) return [];
+    const palette = season.fx.victory;
+    const count = Math.max(0, Math.round(endCfg.sparkCount));
+    return Array.from({ length: count }, (_, i) => {
+      const seed = (i * 83 + 17) % 1000;
+      const left = 4 + ((i * 29 + (seed % 11)) % 92);
+      const size = (7 + (seed % 10)) * endCfg.sparkSizeScale;
+      const delay = (seed % 1400) / 1000;
+      const dur = 2.0 + (seed % 1600) / 1000;
+      const drift = (seed % 120) - 60;
+      const rot = (seed % 360) - 180;
+      return {
+        id: i,
+        color: palette[i % palette.length],
+        left: `${left}vw`,
+        size: `${size}px`,
+        delay: `${delay}s`,
+        dur: `${dur}s`,
+        drift: `${drift}px`,
+        rot: `${rot}deg`,
+        isCircle: i % 3 === 0,
+      };
+    });
+  }, [phase, endCfg, season.fx.victory]);
+
+  if (!open || !phase || !endCfg) return null;
+
+  return (
+    <div
+      key={`end-${phase}`}
+      className={`end-screen end-${phase}${closing ? ' end-closing' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={titleText}
+      style={{
+        ['--end-defeat-accent' as string]: season.fx.defeatAccent,
+        ['--end-defeat-deep' as string]: season.fx.defeatDeep,
+        ['--end-draw-accent' as string]: season.fx.drawAccent,
+        ['--end-title-scale' as string]: String(endCfg.titleScale),
+        ['--end-drip-scale' as string]: String(endCfg.bloodDripLengthScale),
+        ['--end-rays-opacity' as string]: String(endCfg.raysOpacity),
+        ['--end-transition-ms' as string]: `${endCfg.transitionMs}ms`,
+      }}
+    >
+      {/* Compact hamburger button on preview (top-right, unobstructed) */}
+      {isPreview && onUpdateFx && (
+        <>
+          <button
+            type="button"
+            className="end-hamburger-btn"
+            onClick={() => setEditorOpen((v) => !v)}
+            aria-label={editorOpen ? 'Collapse effect editor' : 'Customize this effect'}
+            title={editorOpen ? 'Hide Controls' : 'Customize Effect'}
+          >
+            {editorOpen ? (
+              <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="18" y1="6" x2="6" y2="18" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+                <line x1="4" y1="7" x2="20" y2="7" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17" x2="20" y2="17" />
+              </svg>
+            )}
+          </button>
+
+          {editorOpen && (
+            <div className="end-editor-popover" aria-label={`Customize ${EFFECT_META[phase].name}`}>
+              <div className="end-editor-head">
+                <span className="end-editor-title">Edit {EFFECT_META[phase].name}</span>
+              </div>
+              <div className="end-editor-scroll">
+                <EffectControls
+                  effectKey={phase}
+                  config={fxConfig}
+                  onChange={onUpdateFx}
+                  onResetEffect={(k) => onUpdateFx(resetSingleEffect(fxConfig, k))}
+                />
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Dramatic backdrop FX */}
+      {isDefeat && (
+        <>
+          <div className="end-blood-vignette" aria-hidden="true" />
+          <div className="end-blood-pool" aria-hidden="true" />
+        </>
+      )}
+
+      {isVictory && (
+        <>
+          <div className="end-victory-rays" aria-hidden="true" />
+          <div className="end-victory-glow" aria-hidden="true" />
+          <div className="end-particles-layer" aria-hidden="true">
+            {victorySparks.map((s) => (
+              <span
+                key={s.id}
+                className={`end-spark${s.isCircle ? ' end-spark-circle' : ''}`}
+                style={{
+                  left: s.left,
+                  width: s.size,
+                  height: s.size,
+                  backgroundColor: s.color,
+                  animationDelay: s.delay,
+                  animationDuration: s.dur,
+                  ['--drift' as string]: s.drift,
+                  ['--rot' as string]: s.rot,
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {!isDefeat && !isVictory && <div className="end-draw-glow" aria-hidden="true" />}
+
+      {/* Pure cinematic center stage: Scores -> Title -> Kicker/Quote -> Continue -> Streak/Record */}
+      <div className="end-center">
+        <div className="end-scores-top" aria-label={`White ${whiteScore}, Black ${blackScore}`}>
+          <span className="end-score-chip end-chip-white">
+            <span className="end-dot end-dot-white" />×{whiteScore}
+          </span>
+          <span className="end-score-chip end-chip-black">
+            <span className="end-dot end-dot-black" />×{blackScore}
+          </span>
+        </div>
+
+        <div className={`end-title-wrap end-title-wrap-${phase}`}>
+          {isDefeat ? (
+            <h2 className="defeat-word-row" aria-label={titleText}>
+              {titleText}
+            </h2>
+          ) : (
+            <h2 className={`end-title end-title-${phase}`}>{titleText}</h2>
+          )}
+        </div>
+
+        <div className={`end-quote-block end-quote-${phase}`}>
+          {quoteData?.kicker && (
+            <span className="end-kicker">{quoteData.kicker}</span>
+          )}
+          <p className="end-quote">{quoteData?.quote}</p>
+        </div>
+
+        <button
+          type="button"
+          className={`end-continue-btn end-continue-${phase}`}
+          onClick={onContinue}
+        >
+          {isPreview ? 'Close Preview' : 'Continue'}
+        </button>
+
+        {/* Streak & all-time record neatly grouped directly beneath Continue */}
+        <div className="end-bottom-metrics" aria-label="Match streak and record">
+          {isDefeat ? (
+            <div className="end-streak-pill streak-loss" aria-label={`Loss streak ${Math.max(1, streaks.currentLoseStreak)}`}>
+              <SkullIcon className="end-pill-icon" />
+              <span className="end-streak-value">{Math.max(1, streaks.currentLoseStreak)}</span>
+            </div>
+          ) : isVictory ? (
+            <div className="end-streak-pill streak-win" aria-label={`Win streak ${Math.max(1, streaks.currentWinStreak)}`}>
+              <CrownIcon className="end-pill-icon" />
+              <span className="end-streak-value">{Math.max(1, streaks.currentWinStreak)}</span>
+            </div>
+          ) : (
+            <div className="end-streak-pill streak-draw" aria-label={`Best streak ${streaks.bestWinStreak}`}>
+              <TrophyIcon className="end-pill-icon" />
+              <span className="end-streak-value">{streaks.bestWinStreak}</span>
+            </div>
+          )}
+
+          <div
+            className="end-record-pill"
+            aria-label={`Wins ${streaks.totalWins}, Losses ${streaks.totalLosses}, Best ${streaks.bestWinStreak}`}
+          >
+            <span className="end-rec-item rec-crown">
+              <CrownIcon className="end-rec-icon" />
+              <span>{streaks.totalWins}</span>
+            </span>
+            <span className="end-rec-item rec-skull">
+              <SkullIcon className="end-rec-icon" />
+              <span>{streaks.totalLosses}</span>
+            </span>
+            {streaks.bestWinStreak > 0 && (
+              <span className="end-rec-item rec-trophy">
+                <TrophyIcon className="end-rec-icon" />
+                <span>{streaks.bestWinStreak}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,100 @@
+/*
+ * Chess Maxx Modular Theme System
+ * --------------------------------
+ * Default active theme: "duolingo-meadow"
+ *
+ * To introduce a new theme later:
+ *   1. Add a new `[data-theme="<theme-name>"]` block below overriding these tokens.
+ *   2. Set `document.documentElement.setAttribute('data-theme', '<theme-name>')`.
+ *   3. All boards, cards, buttons, arrows, move grades, and cursors update automatically.
+ */
+
+:root,
+[data-theme='duolingo-meadow'] {
+  /* ── Page & Elevated Surfaces (NO flat outlined transparent boxes!) ── */
+  --bg-page: #f4f6f1;
+  --bg-gradient: radial-gradient(circle at 22% 15%, #ffffff 0%, #f4f6f1 60%, #e9eee4 100%);
+  --surface: #ffffff;
+  --surface-muted: #f4f7f1;
+  --surface-soft: #e8eee3;
+  --lip-card: #ccd6c3;
+  --lip-subtle: #d6dfd0;
+
+  /* ── Typography Inks ── */
+  --ink-strong: #2b3629;
+  --ink-muted: #657361;
+  --ink-soft: #92a08e;
+  --font-main: 'Nunito', ui-rounded, 'SF Pro Rounded', 'Trebuchet MS', system-ui, sans-serif;
+
+  /* ── Chessboard Palette ── */
+  --sq-light: #f6f3e8;
+  --sq-dark: #84c458;
+  --sq-last-light: #f6e784;
+  --sq-last-dark: #b6d645;
+  --sq-selected-light: #ffe361;
+  --sq-selected-dark: #e6cc3b;
+  --board-frame: #dce4d3;
+  --board-lip: #b8c7ad;
+  --coord-on-light: #6ea847;
+  --coord-on-dark: #f6f3e8;
+  --move-indicator: rgba(31, 50, 22, 0.24);
+
+  /* ── Brand & Tactile 3D Button Accents ── */
+  --duo-green: #58cc02;
+  --duo-green-hover: #61d805;
+  --duo-green-lip: #46a302;
+  --duo-blue: #1cb0f6;
+  --duo-blue-hover: #2ab9ff;
+  --duo-blue-lip: #158bc4;
+  --duo-red: #ff4b4b;
+  --duo-red-lip: #d42c2c;
+  --duo-gold: #ffc800;
+  --duo-gold-lip: #d4a200;
+
+  /* ── Captured Tray Surfaces ── */
+  --tray-white-bg: #ffffff;
+  --tray-white-lip: #cbd5c3;
+  --tray-black-bg: #2f3e4b;
+  --tray-black-lip: #1b252e;
+
+  /* ── Inverted King Turn Badge ── */
+  --turn-for-white-bg: #23303b;
+  --turn-for-white-lip: #131b22;
+  --turn-for-black-bg: #ffffff;
+  --turn-for-black-lip: #c9d4c0;
+
+  /* ── 5-Tier Move Grade Palette (Best=Blue, Excellent=Gold, Good=Green, Miss=Yellow, Blunder=Red) ── */
+  --grade-best: #1cb0f6;
+  --grade-best-lip: #158bc4;
+  --grade-excellent: #f5b400;
+  --grade-excellent-lip: #c48d00;
+  --grade-good: #58cc02;
+  --grade-good-lip: #46a302;
+  --grade-miss: #ffe033;
+  --grade-miss-lip: #cfa800;
+  --grade-blunder: #e6192e;
+  --grade-blunder-lip: #9c0918;
+
+  /* ── Guidance Arrow & Glowing Diamond Tokens ── */
+  --arrow-best: #009eff;
+  --arrow-best-glow: rgba(0, 162, 255, 0.9);
+  --arrow-exc: #f59e0b;
+  --arrow-exc-glow: rgba(255, 176, 0, 0.88);
+
+  /* ── Squircle Radii Tokens ── */
+  --radius-board: 22px;
+  --radius-grid: 14px;
+  --radius-card: 16px;
+  --radius-tray: 18px;
+  --radius-btn: 13px;
+  --radius-modal: 22px;
+
+  /* ── Motion Tokens ── */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ── Minimal Featherlight Cursors (zero SVG filter lag, crisp native feel) ── */
+  --cursor-default: url('/cursors/default.svg') 6 4, auto;
+  --cursor-pointer: url('/cursors/pointer.svg') 8 4, pointer;
+  --cursor-grab: url('/cursors/grab.svg') 12 12, grab;
+  --cursor-grabbing: url('/cursors/grabbing.svg') 12 12, grabbing;
+}

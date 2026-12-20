@@ -49,9 +49,10 @@ interface PendingJob {
   multiPv: number;
   searchMove?: string;
   resolve: (result: RawSearchResult | null) => void;
+  lastDepth: number;
   lastCp: number;
   bestMoveUci: string | null;
-  pvs: Map<number, { cp: number; uci: string }>;
+  pvs: Map<number, { cp: number; uci: string; depth: number }>;
 }
 
 // Single source-of-truth grade thresholds (shared by arrows AND grading!)
@@ -124,8 +125,18 @@ class StockfishService {
         if (!this.active) return;
 
         if (line.startsWith('info ') && line.includes(' score ') && line.includes(' pv ')) {
+          const depthMatch = line.match(/\bdepth\s+(\d+)/);
+          const pvDepth = depthMatch ? Number(depthMatch[1]) : 0;
           const pvIdxMatch = line.match(/\bmultipv\s+(\d+)/);
           const pvIdx = pvIdxMatch ? Number(pvIdxMatch[1]) : 1;
+
+          // Clear stale shallower depth lines so the same move can never appear twice
+          if (pvDepth > this.active.lastDepth) {
+            this.active.lastDepth = pvDepth;
+            this.active.pvs.clear();
+          } else if (pvDepth < this.active.lastDepth) {
+            return;
+          }
 
           let cp = 0;
           const mateMatch = line.match(/score mate (-?\d+)/);
@@ -140,7 +151,7 @@ class StockfishService {
           const pvMatch = line.match(/\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?)/);
           if (pvMatch) {
             const uci = pvMatch[1];
-            this.active.pvs.set(pvIdx, { cp, uci });
+            this.active.pvs.set(pvIdx, { cp, uci, depth: pvDepth });
             if (pvIdx === 1) {
               this.active.lastCp = cp;
               this.active.bestMoveUci = uci;
@@ -200,6 +211,7 @@ class StockfishService {
         multiPv,
         searchMove,
         resolve,
+        lastDepth: 0,
         lastCp: 0,
         bestMoveUci: null,
         pvs: new Map(),
@@ -244,8 +256,13 @@ class StockfishService {
       this.inflightAnalysis.delete(fen);
       if (!res || res.pvs.size === 0) return null;
 
-      // Sort strictly descending by REAL Stockfish centipawn score (never trust arrival order alone)
-      const sorted = Array.from(res.pvs.values()).sort((a, b) => b.cp - a.cp);
+      // Deduplicate by UCI keeping highest cp, then sort strictly descending
+      const byUci = new Map<string, { cp: number; uci: string }>();
+      for (const entry of res.pvs.values()) {
+        const prev = byUci.get(entry.uci);
+        if (!prev || entry.cp > prev.cp) byUci.set(entry.uci, entry);
+      }
+      const sorted = Array.from(byUci.values()).sort((a, b) => b.cp - a.cp);
 
       if (sorted.length === 0) return null;
       const bestEntry = sorted[0];

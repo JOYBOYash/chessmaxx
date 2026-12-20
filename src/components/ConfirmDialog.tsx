@@ -22,16 +22,26 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCancel();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onCancel]);
 
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onCancel} role="presentation">
+    <div
+      className="modal-backdrop modal-backdrop-confirm"
+      onClick={(e) => {
+        e.stopPropagation();
+        onCancel();
+      }}
+      role="presentation"
+    >
       <div
         className="modal-card"
         role="alertdialog"
