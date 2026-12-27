@@ -16,6 +16,7 @@ import { SkinLabModal, type SkinLabTab } from './components/SkinLabModal';
 import { GameLogsModal } from './components/GameLogsModal';
 import { BrawlView } from './components/BrawlView';
 import { PlayModeModal } from './components/PlayModeModal';
+import { Arena3DView } from './components/Arena3DView';
 import { BootScreen } from './components/BootScreen';
 import { RouteTransition } from './components/RouteTransition';
 import { useConfirm } from './context/ConfirmContext';
@@ -128,7 +129,9 @@ export default function App() {
   const { route, setRoute, pushRoute } = useAppRoute();
   const hasStarted = route === '/solo';
   const inBrawl = route === '/brawl';
+  const inArena = route === '/arena';
   const [brawlPlaying, setBrawlPlaying] = useState(false);
+  const [arenaPlaying, setArenaPlaying] = useState(false);
   const allowReloadRef = useRef(false);
   const [bootDone, setBootDone] = useState(false);
   const [routeTrans, setRouteTrans] = useState<{
@@ -325,7 +328,8 @@ export default function App() {
   const captured = computeCaptured(chessRef.current);
   const isInActiveGame =
     (hasStarted && !status.isGameOver && activeEnd === null) ||
-    (inBrawl && brawlPlaying && activeEnd === null);
+    (inBrawl && brawlPlaying && activeEnd === null) ||
+    (inArena && arenaPlaying);
 
   // Guard against accidental reloads while in a game:
   // - F5 / Ctrl+R / Cmd+R opens the custom Chess Maxx confirmation popup
@@ -555,6 +559,12 @@ export default function App() {
 
   const handleOpenBrawl = () => {
     navigateWithTransition('/brawl');
+  };
+
+  const handleOpenArena = () => {
+    playStartSound();
+    setPlayModalOpen(false);
+    navigateWithTransition('/arena');
   };
 
   const handleNewGame = () => {
@@ -1008,10 +1018,11 @@ export default function App() {
         onCancel={handleCancelSkinLab}
       />
 
-      {/* Play Mode popup (Solo / Vs Player) */}
+      {/* Play Mode popup (Solo / 3D Arena / Vs Player) */}
       <PlayModeModal
         open={playModalOpen}
         onSelectSolo={handlePlaySolo}
+        onSelectArena={handleOpenArena}
         onClose={() => setPlayModalOpen(false)}
       />
 
@@ -1033,20 +1044,26 @@ export default function App() {
         onClose={() => setLogsOpen(false)}
       />
 
-      {inBrawl ? (
+      {inArena ? (
+        <Arena3DView
+          onOpenSettings={() => setSettingsOpen(true)}
+          onExitToMenu={returnToMenu}
+          onPlayingChange={setArenaPlaying}
+        />
+      ) : inBrawl ? (
         <BrawlView
           showPaths={prefs.showPaths}
           onOpenSettings={() => setSettingsOpen(true)}
           onExitToMenu={returnToMenu}
           onPlayingChange={setBrawlPlaying}
-          onChadDefeat={({ score, captures, wave, bestScore, isNewBest }) => {
+          onRunEnd={({ outcome, subtitle, score, captures, wave, bestScore, isNewBest }) => {
             // Brawl mode NEVER affects the main Win/Loss streak counter!
             setEndClosing(false);
             setActiveEnd({
-              phase: 'defeat',
-              reason: 'checkmate',
+              phase: outcome,
+              reason: outcome === 'victory' ? 'checkmate' : 'checkmate',
               movesCount: captures,
-              subtitle: 'Chad Brawl',
+              subtitle,
               brawlSummary: { score, captures, wave, bestScore, isNewBest },
               whiteScore: score,
               blackScore: captures,
@@ -1465,7 +1482,7 @@ export default function App() {
       )}
 
       {/* Dramatic Slanted Bottom-Right Streak Banner (main menu only) */}
-      {!hasStarted && !inBrawl && (
+      {!hasStarted && !inBrawl && !inArena && (
         <CornerStreakBadge
           streaks={streaks}
           ready={bootDone && !routeTrans.active}

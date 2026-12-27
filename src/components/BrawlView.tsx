@@ -1,15 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Square } from 'chess.js';
 import {
+  BRAWL_BOT_LEVELS,
   BRAWL_CHAMPIONS,
+  BRAWL_FORMATS,
   applyEnemyBrawlTurn,
   applyPlayerBrawlMove,
   createBrawlState,
+  getBestScoreFor,
   getPlayerLegalMoves,
   loadBrawlRecords,
   saveBrawlRecord,
+  type BrawlBotLevel,
   type BrawlChampion,
   type BrawlDifficulty,
+  type BrawlFormat,
   type BrawlRecords,
   type BrawlState,
 } from '../utils/brawlEngine';
@@ -23,18 +28,22 @@ import { ActionButton } from './ActionButton';
 import { ChessPiece } from './ChessPiece';
 import { TrophyIcon } from './StatIcons';
 
+export interface BrawlRunEndInfo {
+  outcome: 'defeat' | 'victory';
+  subtitle: string;
+  score: number;
+  captures: number;
+  wave: number;
+  bestScore: number;
+  isNewBest: boolean;
+}
+
 interface BrawlViewProps {
   showPaths: boolean;
   onOpenSettings: () => void;
   onExitToMenu: () => void;
   onPlayingChange?: (playing: boolean) => void;
-  onChadDefeat: (info: {
-    score: number;
-    captures: number;
-    wave: number;
-    bestScore: number;
-    isNewBest: boolean;
-  }) => void;
+  onRunEnd: (info: BrawlRunEndInfo) => void;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -47,6 +56,13 @@ interface FloatPop {
   kind: 'gain' | 'loss';
 }
 
+interface WaveToast {
+  id: number;
+  wave: number;
+  healed: boolean;
+  bonus: number;
+}
+
 interface BrawlDragState {
   startX: number;
   startY: number;
@@ -57,32 +73,59 @@ interface BrawlDragState {
   hoverSquare: Square | null;
 }
 
+function formatClock(totalSec: number): string {
+  const safe = Math.max(0, Math.ceil(totalSec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+const HeartIcon: React.FC<{ filled: boolean }> = ({ filled }) => (
+  <svg
+    viewBox="0 0 24 24"
+    className={`brawl-heart-svg${filled ? ' heart-full' : ' heart-empty'}`}
+    aria-hidden="true"
+  >
+    <path
+      d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
 export const BrawlView: React.FC<BrawlViewProps> = ({
   showPaths,
   onOpenSettings,
   onExitToMenu,
   onPlayingChange,
-  onChadDefeat,
+  onRunEnd,
 }) => {
   const [phase, setPhase] = useState<'setup' | 'playing'>('setup');
-  const [selectedChampion, setSelectedChampion] = useState<BrawlChampion>('q');
+  const [setupStep, setSetupStep] = useState<'settings' | 'piece'>('settings');
+  const [selectedFormat, setSelectedFormat] = useState<BrawlFormat>('survival');
   const [selectedDiff, setSelectedDiff] = useState<BrawlDifficulty>('normal');
+  const [selectedBotLevel, setSelectedBotLevel] = useState<BrawlBotLevel>('medium');
+  const [selectedChampion, setSelectedChampion] = useState<BrawlChampion>('q');
   const [records, setRecords] = useState<BrawlRecords>(() => loadBrawlRecords());
-  const [state, setState] = useState<BrawlState>(() => createBrawlState('q', 'normal'));
+  const [state, setState] = useState<BrawlState>(() =>
+    createBrawlState('q', 'normal', 'survival', 'medium'),
+  );
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [floatPop, setFloatPop] = useState<FloatPop | null>(null);
+  const [waveToast, setWaveToast] = useState<WaveToast | null>(null);
   const [boardShake, setBoardShake] = useState(false);
   const [dragState, setDragState] = useState<BrawlDragState | null>(null);
+
   const boardRef = useRef<HTMLDivElement>(null);
   const popSeqRef = useRef(0);
+  const toastSeqRef = useRef(0);
   const enemyTimerRef = useRef<number | null>(null);
-  const defeatFiredRef = useRef(false);
+  const runEndedRef = useRef(false);
   const stateRef = useRef(state);
   const phaseRef = useRef(phase);
-  const recordsRef = useRef(records);
   stateRef.current = state;
   phaseRef.current = phase;
-  recordsRef.current = records;
 
   // Report active playing state so App can guard against accidental reloads
   useEffect(() => {
@@ -92,18 +135,86 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
     };
   }, [phase, state.phase, onPlayingChange]);
 
-  // Clean preview board during setup whenever champion or difficulty changes
+  // Clean preview board during setup whenever champion/settings change
   useEffect(() => {
     if (phase === 'setup') {
-      setState(createBrawlState(selectedChampion, selectedDiff));
+      setState(createBrawlState(selectedChampion, selectedDiff, selectedFormat, selectedBotLevel));
     }
-  }, [phase, selectedChampion, selectedDiff]);
+  }, [phase, selectedChampion, selectedDiff, selectedFormat, selectedBotLevel]);
 
   useEffect(() => {
     return () => {
       if (enemyTimerRef.current) window.clearTimeout(enemyTimerRef.current);
     };
   }, []);
+
+  const finishRun = useCallback(
+    (finalState: BrawlState, outcome: 'defeat' | 'victory', subtitle: string) => {
+      if (runEndedRef.current) return;
+      runEndedRef.current = true;
+      if (enemyTimerRef.current) {
+        window.clearTimeout(enemyTimerRef.current);
+        enemyTimerRef.current = null;
+      }
+
+      const prevRecords = loadBrawlRecords();
+      const prevBest = getBestScoreFor(
+        prevRecords,
+        finalState.format,
+        finalState.difficulty,
+        finalState.botLevel,
+      );
+      const updated = saveBrawlRecord(
+        finalState.difficulty,
+        finalState.score,
+        finalState.format,
+        finalState.botLevel,
+      );
+      const nextBest = getBestScoreFor(
+        updated,
+        finalState.format,
+        finalState.difficulty,
+        finalState.botLevel,
+      );
+      setRecords(updated);
+      playGameOverSound(outcome === 'victory' ? 'victory' : 'defeat');
+      setBoardShake(true);
+      window.setTimeout(() => setBoardShake(false), 320);
+
+      window.setTimeout(() => {
+        onRunEnd({
+          outcome,
+          subtitle,
+          score: finalState.score,
+          captures: finalState.captures,
+          wave: finalState.wave,
+          bestScore: nextBest,
+          isNewBest: finalState.score > prevBest && finalState.score > 0,
+        });
+      }, 420);
+    },
+    [onRunEnd],
+  );
+
+  // Countdown timer for timed formats (1 min / 3 min / 5 min)
+  useEffect(() => {
+    if (phase !== 'playing' || timeLeft === null || state.phase === 'game-over') return;
+    if (timeLeft <= 0) {
+      finishRun(stateRef.current, 'victory', "Time's Up!");
+      return;
+    }
+    const id = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          window.clearInterval(id);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [phase, timeLeft === null, timeLeft === 0, state.phase, finishRun]);
 
   const triggerPop = (square: Square, text: string, kind: 'gain' | 'loss') => {
     popSeqRef.current += 1;
@@ -114,16 +225,56 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
     }, 900);
   };
 
-  const startRun = (champ = selectedChampion, diff = selectedDiff) => {
+  const triggerWaveToast = (wave: number, healed: boolean, bonus: number) => {
+    toastSeqRef.current += 1;
+    const id = toastSeqRef.current;
+    setWaveToast({ id, wave, healed, bonus });
+    window.setTimeout(() => {
+      setWaveToast((prev) => (prev?.id === id ? null : prev));
+    }, 1500);
+  };
+
+  const startRun = (
+    champ = selectedChampion,
+    diff = selectedDiff,
+    format = selectedFormat,
+    bot = selectedBotLevel,
+  ) => {
     if (enemyTimerRef.current) window.clearTimeout(enemyTimerRef.current);
-    defeatFiredRef.current = false;
+    runEndedRef.current = false;
     setSelectedSquare(null);
     setDragState(null);
     setFloatPop(null);
+    setWaveToast(null);
     setBoardShake(false);
-    setState(createBrawlState(champ, diff));
+    const fmtMeta = BRAWL_FORMATS.find((f) => f.id === format)!;
+    setTimeLeft(fmtMeta.durationSec);
+    setState(createBrawlState(champ, diff, format, bot));
     setPhase('playing');
     playStartSound();
+  };
+
+  // Resign clears the run score completely without updating high score records!
+  const handleResignRun = () => {
+    if (enemyTimerRef.current) {
+      window.clearTimeout(enemyTimerRef.current);
+      enemyTimerRef.current = null;
+    }
+    runEndedRef.current = true;
+    setDragState(null);
+    setSelectedSquare(null);
+    setFloatPop(null);
+    setWaveToast(null);
+    setTimeLeft(null);
+    setState((curr) => ({
+      ...createBrawlState(curr.champion, curr.difficulty, curr.format, curr.botLevel),
+      score: 0,
+      captures: 0,
+      combo: 0,
+      wave: 1,
+    }));
+    setPhase('setup');
+    setSetupStep('settings');
   };
 
   const getSquareFromPoint = (clientX: number, clientY: number): Square | null => {
@@ -139,71 +290,69 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
     return `${FILES[col]}${RANKS[row]}` as Square;
   };
 
-  const performPlayerMove = useCallback((sq: Square) => {
-    const currState = stateRef.current;
-    if (phaseRef.current !== 'playing' || currState.phase !== 'player') return false;
-    const legal = getPlayerLegalMoves(currState);
-    if (!legal.includes(sq)) return false;
-
-    const next = applyPlayerBrawlMove(currState, sq);
-    setSelectedSquare(null);
-    setState(next);
-
-    // Save high score live on Normal mode too so progress is never lost
-    const currRecords = recordsRef.current;
-    if (next.score > (next.difficulty === 'normal' ? currRecords.bestNormal : currRecords.bestChad)) {
-      setRecords(saveBrawlRecord(next.difficulty, next.score));
-    }
-
-    if (next.lastEvent?.type === 'capture') {
-      playCaptureSound();
-      if (next.lastEvent.pointsDelta) {
-        triggerPop(sq, `+${next.lastEvent.pointsDelta}`, 'gain');
+  const performPlayerMove = useCallback(
+    (sq: Square) => {
+      const currState = stateRef.current;
+      if (phaseRef.current !== 'playing' || currState.phase !== 'player' || runEndedRef.current) {
+        return false;
       }
-    } else {
-      playMoveSound();
-    }
+      const legal = getPlayerLegalMoves(currState);
+      if (!legal.includes(sq)) return false;
 
-    // Trigger enemy response beat
-    if (enemyTimerRef.current) window.clearTimeout(enemyTimerRef.current);
-    enemyTimerRef.current = window.setTimeout(() => {
-      setState((curr) => {
-        if (curr.phase !== 'enemy') return curr;
-        const after = applyEnemyBrawlTurn(curr);
-        if (after.lastEvent?.type === 'hit') {
-          playCaptureSound();
-          setBoardShake(true);
-          window.setTimeout(() => setBoardShake(false), 320);
-          if (after.lastEvent.atSquare && after.lastEvent.pointsDelta) {
-            triggerPop(after.lastEvent.atSquare, `${after.lastEvent.pointsDelta}`, 'loss');
-          }
-        } else if (after.lastEvent?.type === 'game-over') {
-          if (!defeatFiredRef.current) {
-            defeatFiredRef.current = true;
-            const prevBest = loadBrawlRecords().bestChad;
-            const updated = saveBrawlRecord('chad', after.score);
-            setRecords(updated);
-            playGameOverSound('defeat');
-            setBoardShake(true);
-            window.setTimeout(() => {
-              onChadDefeat({
-                score: after.score,
-                captures: after.captures,
-                wave: after.wave,
-                bestScore: updated.bestChad,
-                isNewBest: after.score > prevBest && after.score > 0,
-              });
-            }, 460);
-          }
-        } else if (after.lastEnemyTo) {
-          playMoveSound();
+      const next = applyPlayerBrawlMove(currState, sq);
+      setSelectedSquare(null);
+      setState(next);
+
+      if (next.lastEvent?.type === 'wave-clear') {
+        playGameOverSound('victory');
+        triggerWaveToast(
+          next.lastEvent.wave ?? next.wave,
+          Boolean(next.lastEvent.healed),
+          next.lastEvent.pointsDelta ?? 0,
+        );
+        return true;
+      }
+
+      if (next.lastEvent?.type === 'capture') {
+        playCaptureSound();
+        if (next.lastEvent.pointsDelta) {
+          triggerPop(sq, `+${next.lastEvent.pointsDelta}`, 'gain');
         }
-        return after;
-      });
-    }, 260);
+      } else {
+        playMoveSound();
+      }
 
-    return true;
-  }, [onChadDefeat]);
+      // Trigger enemy tactical response beat
+      if (enemyTimerRef.current) window.clearTimeout(enemyTimerRef.current);
+      enemyTimerRef.current = window.setTimeout(() => {
+        if (runEndedRef.current) return;
+        setState((curr) => {
+          if (curr.phase !== 'enemy') return curr;
+          const after = applyEnemyBrawlTurn(curr);
+          if (after.lastEvent?.type === 'hit') {
+            playCaptureSound();
+            setBoardShake(true);
+            window.setTimeout(() => setBoardShake(false), 320);
+            if (after.lastEvent.atSquare && after.lastEvent.pointsDelta) {
+              triggerPop(after.lastEvent.atSquare, `${after.lastEvent.pointsDelta}`, 'loss');
+            }
+          } else if (after.lastEvent?.type === 'game-over') {
+            const label =
+              after.difficulty === 'chad'
+                ? 'Chad Brawl KO'
+                : 'Out of Hearts';
+            finishRun(after, 'defeat', label);
+          } else if (after.lastEnemyTo) {
+            playMoveSound();
+          }
+          return after;
+        });
+      }, 260);
+
+      return true;
+    },
+    [finishRun],
+  );
 
   const handleSquarePointerDown = (e: React.PointerEvent, sq: Square) => {
     if (phase !== 'playing' || state.phase !== 'player') return;
@@ -226,7 +375,6 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
       return;
     }
 
-    // Allow instant click-to-move directly to any legal square
     if (!performPlayerMove(sq)) {
       setSelectedSquare(null);
     }
@@ -255,7 +403,6 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
         const ok = performPlayerMove(dropSq);
         if (!ok) setSelectedSquare(null);
       } else if (!wasMoved) {
-        // Keep champion selected on tap/click so legal paths stay clearly visible
         setSelectedSquare(stateRef.current.playerSquare);
       }
     };
@@ -298,13 +445,21 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
     (selectedSquare === state.playerSquare || Boolean(dragState?.moved));
 
   const champMeta = BRAWL_CHAMPIONS.find((c) => c.type === state.champion)!;
-  const currentBest = state.difficulty === 'normal' ? records.bestNormal : records.bestChad;
+  const formatMeta = BRAWL_FORMATS.find((f) => f.id === selectedFormat)!;
+  const botMeta = BRAWL_BOT_LEVELS.find((b) => b.id === selectedBotLevel)!;
+  const liveFormatMeta = BRAWL_FORMATS.find((f) => f.id === state.format)!;
+  const liveBotMeta = BRAWL_BOT_LEVELS.find((b) => b.id === state.botLevel)!;
+  const setupBest = getBestScoreFor(records, selectedFormat, selectedDiff, selectedBotLevel);
+  const currentBest = getBestScoreFor(records, state.format, state.difficulty, state.botLevel);
+  const isTimerLow = timeLeft !== null && timeLeft <= 10;
 
   return (
     <div className="app-stage stage-playing brawl-stage">
       {/* Brawl Chessboard */}
       <section className="board-column" aria-label="Brawl board">
-        <div className={`board-shell${boardShake ? ' stage-shake-soft' : ''}${dragState?.moved ? ' board-dragging' : ''}`}>
+        <div
+          className={`board-shell${boardShake ? ' stage-shake-soft' : ''}${dragState?.moved ? ' board-dragging' : ''}`}
+        >
           <div ref={boardRef} className="board-grid" role="grid" aria-label="Brawl chess board">
             {RANKS.map((rank, rowIdx) =>
               FILES.map((file, colIdx) => {
@@ -334,7 +489,9 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                       isLastMove ? 'square-last-move' : '',
                       isSelected ? 'square-selected' : '',
                       isDragHover ? 'square-drag-hover' : '',
-                      phase === 'playing' && state.phase === 'player' && isPlayer ? 'square-draggable' : '',
+                      phase === 'playing' && state.phase === 'player' && isPlayer
+                        ? 'square-draggable'
+                        : '',
                       isLegal ? 'square-target' : '',
                     ]
                       .filter(Boolean)
@@ -343,18 +500,24 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                     onPointerDown={(e) => handleSquarePointerDown(e, sq)}
                   >
                     {colIdx === 0 && (
-                      <span className={`coord coord-rank ${isLight ? 'coord-on-light' : 'coord-on-dark'}`}>
+                      <span
+                        className={`coord coord-rank ${isLight ? 'coord-on-light' : 'coord-on-dark'}`}
+                      >
                         {rank}
                       </span>
                     )}
                     {rowIdx === 7 && (
-                      <span className={`coord coord-file ${isLight ? 'coord-on-light' : 'coord-on-dark'}`}>
+                      <span
+                        className={`coord coord-file ${isLight ? 'coord-on-light' : 'coord-on-dark'}`}
+                      >
                         {file}
                       </span>
                     )}
 
                     {showActivePaths && isLegal && !enemy && <span className="move-dot" />}
-                    {showActivePaths && isLegal && Boolean(enemy) && <span className="capture-ring" />}
+                    {showActivePaths && isLegal && Boolean(enemy) && (
+                      <span className="capture-ring" />
+                    )}
 
                     {isPlayer && (
                       <div
@@ -396,6 +559,16 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                 );
               }),
             )}
+
+            {/* Wave-clear toast right over the board */}
+            {waveToast && (
+              <div key={waveToast.id} className="brawl-wave-toast" role="status">
+                <span className="wave-toast-title">WAVE {waveToast.wave}!</span>
+                <span className="wave-toast-sub">
+                  +{waveToast.bonus} pts{waveToast.healed ? ' · +1 Heart' : ''}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -414,7 +587,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
         )}
       </section>
 
-      {/* Side Panel: Setup OR Live Brawl HUD */}
+      {/* Side Panel: 2-Step Setup OR Live Brawl HUD */}
       <aside className="side-column">
         <div className="play-panel">
           <div className="panel-header">
@@ -430,7 +603,15 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                 aria-label="Open settings"
                 title="Settings"
               >
-                <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="icon-svg"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <circle cx="12" cy="12" r="3" />
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                 </svg>
@@ -438,8 +619,95 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
             </div>
           </div>
 
-          {phase === 'setup' ? (
+          {phase === 'setup' && setupStep === 'settings' ? (
             <div className="brawl-setup-body">
+              <div className="brawl-section">
+                <div className="brawl-section-label">Format</div>
+                <div className="brawl-format-grid">
+                  {BRAWL_FORMATS.map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      className={`brawl-format-btn${selectedFormat === fmt.id ? ' format-active' : ''}`}
+                      onClick={() => setSelectedFormat(fmt.id)}
+                    >
+                      <span className="format-title">{fmt.label}</span>
+                      <span className="format-sub">{fmt.sub}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="brawl-section">
+                <div className="brawl-section-label">Mode</div>
+                <div className="brawl-diff-row">
+                  <button
+                    type="button"
+                    className={`brawl-diff-btn diff-normal${selectedDiff === 'normal' ? ' diff-active' : ''}`}
+                    onClick={() => setSelectedDiff('normal')}
+                  >
+                    <span className="diff-title">Normal</span>
+                    <span className="diff-sub">
+                      {selectedFormat === 'survival' ? '3 hearts' : 'Lose pts'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`brawl-diff-btn diff-chad${selectedDiff === 'chad' ? ' diff-active' : ''}`}
+                    onClick={() => setSelectedDiff('chad')}
+                  >
+                    <span className="diff-title">Chad</span>
+                    <span className="diff-sub">1 life · 1.5×</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="brawl-section">
+                <div className="brawl-section-label">Bot Level</div>
+                <div className="brawl-bot-row">
+                  {BRAWL_BOT_LEVELS.map((bot) => (
+                    <button
+                      key={bot.id}
+                      type="button"
+                      className={`brawl-bot-btn${selectedBotLevel === bot.id ? ' bot-active' : ''}`}
+                      onClick={() => setSelectedBotLevel(bot.id)}
+                    >
+                      {bot.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="brawl-best-bar">
+                <TrophyIcon className="brawl-best-icon" />
+                <span className="brawl-best-label">Best</span>
+                <span className="brawl-best-val">{setupBest}</span>
+              </div>
+
+              <div className="brawl-setup-actions">
+                <button
+                  type="button"
+                  className="btn-brawl brawl-start-btn"
+                  onClick={() => setSetupStep('piece')}
+                >
+                  Pick Piece
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-secondary brawl-back-btn"
+                  onClick={onExitToMenu}
+                >
+                  Back
+                </button>
+              </div>
+            </div>
+          ) : phase === 'setup' && setupStep === 'piece' ? (
+            <div className="brawl-setup-body">
+              <div className="brawl-summary-chip">
+                {formatMeta.label} · {botMeta.label} · {selectedDiff === 'chad' ? 'Chad' : 'Normal'}
+              </div>
+
               <div className="brawl-section">
                 <div className="brawl-section-label">Pick a Piece</div>
                 <div className="brawl-champ-grid">
@@ -460,34 +728,10 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                 </div>
               </div>
 
-              <div className="brawl-section">
-                <div className="brawl-section-label">Mode</div>
-                <div className="brawl-diff-row">
-                  <button
-                    type="button"
-                    className={`brawl-diff-btn diff-normal${selectedDiff === 'normal' ? ' diff-active' : ''}`}
-                    onClick={() => setSelectedDiff('normal')}
-                  >
-                    <span className="diff-title">Normal</span>
-                    <span className="diff-sub">Lose pts</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`brawl-diff-btn diff-chad${selectedDiff === 'chad' ? ' diff-active' : ''}`}
-                    onClick={() => setSelectedDiff('chad')}
-                  >
-                    <span className="diff-title">Chad</span>
-                    <span className="diff-sub">1 life · 1.5×</span>
-                  </button>
-                </div>
-              </div>
-
               <div className="brawl-best-bar">
                 <TrophyIcon className="brawl-best-icon" />
                 <span className="brawl-best-label">Best</span>
-                <span className="brawl-best-val">
-                  {selectedDiff === 'normal' ? records.bestNormal : records.bestChad}
-                </span>
+                <span className="brawl-best-val">{setupBest}</span>
               </div>
 
               <div className="brawl-setup-actions">
@@ -503,7 +747,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                 <button
                   type="button"
                   className="btn-secondary brawl-back-btn"
-                  onClick={onExitToMenu}
+                  onClick={() => setSetupStep('settings')}
                 >
                   Back
                 </button>
@@ -511,11 +755,30 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
             </div>
           ) : (
             <div className="brawl-live-body">
+              {/* Live Timer (1m / 3m / 5m) OR Hearts Bar (Survival / Chad) */}
+              {timeLeft !== null ? (
+                <div className={`brawl-clock-card${isTimerLow ? ' clock-low' : ''}`}>
+                  <span className="clock-label">{liveFormatMeta.label}</span>
+                  <span className="clock-value">{formatClock(timeLeft)}</span>
+                </div>
+              ) : (
+                <div className="brawl-hearts-card" aria-label={`Hearts: ${state.hearts} of ${state.maxHearts}`}>
+                  <span className="clock-label">
+                    {state.difficulty === 'chad' ? 'One Life' : 'Hearts'}
+                  </span>
+                  <div className="brawl-hearts-row">
+                    {Array.from({ length: state.maxHearts }).map((_, idx) => (
+                      <HeartIcon key={idx} filled={idx < state.hearts} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className={`brawl-score-card${state.difficulty === 'chad' ? ' card-chad' : ''}`}>
                 <div className="brawl-score-top">
                   <span className="brawl-score-label">Score</span>
                   <span className={`brawl-diff-pill pill-${state.difficulty}`}>
-                    {state.difficulty === 'chad' ? 'CHAD' : 'NORMAL'}
+                    {liveBotMeta.label.toUpperCase()} · {state.difficulty === 'chad' ? 'CHAD' : 'NORMAL'}
                   </span>
                 </div>
                 <div className="brawl-score-num">{state.score}</div>
@@ -535,7 +798,9 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                   <div className="brawl-mini-copy">
                     <span className="brawl-mini-name">{champMeta.name}</span>
                     <span className="brawl-mini-sub">
-                      {state.difficulty === 'chad' ? 'One life' : 'Respawns'}
+                      {state.format === 'survival'
+                        ? `${state.enemies.length} left`
+                        : `${liveFormatMeta.label} run`}
                     </span>
                   </div>
                 </div>
@@ -550,25 +815,25 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                   className="btn-secondary btn-reset"
                   confirm={{
                     title: 'Restart run?',
-                    message: 'This resets your score.',
+                    message: 'This clears your current score.',
                     confirmLabel: 'Restart',
                     variant: 'green',
                   }}
-                  onAction={() => setPhase('setup')}
+                  onAction={() => startRun()}
                 >
-                  New Run
+                  New
                 </ActionButton>
                 <ActionButton
                   className="btn-secondary btn-resign-solid"
                   confirm={{
-                    title: 'Leave Brawl?',
-                    message: 'Back to the main menu?',
-                    confirmLabel: 'Leave',
+                    title: 'Resign run?',
+                    message: 'Your score will be cleared.',
+                    confirmLabel: 'Resign',
                     variant: 'red',
                   }}
-                  onAction={onExitToMenu}
+                  onAction={handleResignRun}
                 >
-                  Leave
+                  Resign
                 </ActionButton>
               </div>
             </div>

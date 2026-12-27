@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type AppRoute = '/' | '/solo' | '/brawl';
+export type AppRoute = '/' | '/solo' | '/brawl' | '/arena';
 
-const VALID_ROUTES = new Set<string>(['/', '/solo', '/brawl']);
+const VALID_ROUTES = new Set<string>(['/', '/solo', '/brawl', '/arena']);
 
 export function normalizeRoute(pathname: string): AppRoute {
   const cleaned = pathname.replace(/\/+$/, '') || '/';

@@ -13,6 +13,7 @@ const ROUTE_LABELS: Record<AppRoute, string> = {
   '/': 'Main Menu',
   '/solo': 'Solo Match',
   '/brawl': 'Brawl Arena',
+  '/arena': '3D Arena',
 };
 
 const RAIN_PIECES: Array<{
