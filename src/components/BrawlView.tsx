@@ -25,7 +25,7 @@ import {
   playStartSound,
 } from '../sound';
 import type { PieceSetId, ThemeId } from '../config/skins';
-import type { OrthoBoardPiece } from '../three/OrthoBoardEngine';
+import type { CameraAngleMode, OrthoBoardPiece } from '../three/OrthoBoardEngine';
 import { ActionButton } from './ActionButton';
 import { ChessPiece } from './ChessPiece';
 import { Ortho3DBoard } from './Ortho3DBoard';
@@ -469,6 +469,8 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   const currentBest = getBestScoreFor(records, state.format, state.difficulty, state.botLevel);
   const isTimerLow = timeLeft !== null && timeLeft <= 10;
 
+  const [cameraAngle, setCameraAngle] = useState<CameraAngleMode>('iso');
+  const brawlDragRef = useRef(false);
   const brawlPieces = useMemo<OrthoBoardPiece[]>(() => {
     const out: OrthoBoardPiece[] = [
       { square: state.playerSquare, type: state.champion, color: 'w' },
@@ -489,6 +491,26 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
       isCapture: eSet.has(sq),
     }));
   }, [phase, state, selectedSquare]);
+
+  const canBrawlDrag = useCallback(
+    (sq: Square) => phase === 'playing' && state.phase === 'player' && sq === state.playerSquare,
+    [phase, state.phase, state.playerSquare],
+  );
+
+  const handleBrawlDrop = useCallback(
+    (from: Square, to: Square): boolean => {
+      if (phase !== 'playing' || state.phase !== 'player' || from !== state.playerSquare) return false;
+      brawlDragRef.current = true;
+      const ok = performPlayerMove(to);
+      if (ok) {
+        setSelectedSquare(null);
+        return true;
+      }
+      brawlDragRef.current = false;
+      return false;
+    },
+    [phase, state.phase, state.playerSquare, performPlayerMove],
+  );
 
   const handleOrthoBrawlClick = useCallback(
     (sq: Square) => {
@@ -522,6 +544,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
             themeId={themeId}
             pieceSetId={pieceSetId}
             flipped={false}
+            cameraAngle={cameraAngle}
             selectedSquare={selectedSquare}
             legalTargets={brawlLegalTargets}
             lastFrom={state.lastEnemyFrom ?? state.lastPlayerFrom}
@@ -535,10 +558,13 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                     to: state.playerSquare,
                     seq: state.turn,
                     isCapture: state.lastEvent?.type === 'capture',
+                    wasDragged: brawlDragRef.current,
                   }
                 : undefined
             }
+            canDragPiece={canBrawlDrag}
             onSquareClick={handleOrthoBrawlClick}
+            onPieceDrop={handleBrawlDrop}
           />
 
           {/* Wave-clear toast right over the board */}
@@ -562,6 +588,16 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
             </div>
 
             <div className="header-actions">
+              <button
+                type="button"
+                className={`icon-btn btn-angle-toggle${cameraAngle === 'front' ? ' btn-guidance-active' : ''}`}
+                onClick={() => setCameraAngle((a) => (a === 'iso' ? 'front' : 'iso'))}
+                aria-pressed={cameraAngle === 'front'}
+                aria-label={cameraAngle === 'front' ? 'Switch to isometric view' : 'Switch to classic opposite view'}
+                title={cameraAngle === 'front' ? 'Isometric 3D View' : 'Classic Straight View'}
+              >
+                <span className="angle-chip-text">{cameraAngle === 'front' ? '180' : 'ISO'}</span>
+              </button>
               <button
                 type="button"
                 className="icon-btn"

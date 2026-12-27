@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { DEFAULT_SEASON, type SeasonConfig } from '../config/seasons';
+import type { PieceSetId, ThemeId } from '../config/skins';
+import { THEME_FX_PALETTES } from '../three/orthoThemes';
 import {
   DEFAULT_FX_CONFIG,
   type FxConfig,
@@ -19,6 +21,8 @@ interface ScreenFXProps {
   effect: ScreenFXTrigger | null;
   season?: SeasonConfig;
   fxConfig?: FxConfig;
+  themeId?: ThemeId;
+  pieceSetId?: PieceSetId;
 }
 
 export function resolveMoveEffectKey(
@@ -36,16 +40,20 @@ export function resolveMoveEffectKey(
 }
 
 /**
- * Escalating full-viewport dopamine FX overlay (always `pointer-events: none`),
- * individually customizable per move grade & event via Settings -> Effects.
+ * Full-viewport dopamine FX overlay (always `pointer-events: none`),
+ * fully color-matched to the active ThemeId across washes, stamps, and sparks!
  */
 export const ScreenFX: React.FC<ScreenFXProps> = ({
   effect,
   season = DEFAULT_SEASON,
   fxConfig = DEFAULT_FX_CONFIG,
+  themeId = 'classic-sunrise',
+  pieceSetId = 'classic',
 }) => {
   const effectKey = resolveMoveEffectKey(effect);
   const cfg = effectKey ? fxConfig.moves[effectKey] : null;
+  const themeFx = THEME_FX_PALETTES[themeId];
+  void season;
 
   const particles = useMemo(() => {
     if (!effect || !effectKey || !cfg) return [];
@@ -59,12 +67,12 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({
     const count = Math.max(0, Math.round(cfg.sparkCount));
     const palette =
       effectKey === 'checkmate'
-        ? season.fx.victory
+        ? [...themeFx.sparksBest, ...themeFx.sparksExc]
         : effectKey === 'best'
-          ? season.fx.best
+          ? themeFx.sparksBest
           : effectKey === 'excellent'
-            ? season.fx.excellent
-            : season.fx.good;
+            ? themeFx.sparksExc
+            : themeFx.sparksGood;
 
     return Array.from({ length: count }, (_, i) => {
       const seed = (i * 97 + effect.key * 31) % 1000;
@@ -101,46 +109,61 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({
         isDiamond,
       };
     });
-  }, [effect, effectKey, cfg, season.fx]);
+  }, [effect, effectKey, cfg, themeFx]);
 
   if (!effect || !effectKey || !cfg) return null;
 
-  const stampCls =
+  const washBg =
     effectKey === 'checkmate'
-      ? 'fx-stamp-mate'
+      ? `radial-gradient(circle at center, transparent 15%, ${themeFx.washMate} 100%)`
       : effectKey === 'blunder'
-        ? 'fx-stamp-blunder'
+        ? `radial-gradient(circle at center, rgba(0,0,0,0.08) 12%, ${themeFx.washBlunder} 100%)`
         : effectKey === 'best'
-          ? 'fx-stamp-best'
+          ? `radial-gradient(circle at center, transparent 22%, ${themeFx.washBest} 100%)`
           : effectKey === 'excellent'
-            ? 'fx-stamp-excellent'
+            ? `radial-gradient(circle at center, transparent 22%, ${themeFx.washExc} 100%)`
             : effectKey === 'good'
-              ? 'fx-stamp-good'
+              ? `radial-gradient(circle at center, transparent 32%, ${themeFx.washGood} 100%)`
               : effectKey === 'miss'
-                ? 'fx-stamp-miss'
-                : 'fx-stamp-check';
+                ? `radial-gradient(circle at center, transparent 25%, ${themeFx.washMiss} 100%)`
+                : `radial-gradient(circle at center, transparent 25%, ${themeFx.washBlunder} 100%)`;
 
-  const washCls =
+  const stampBg =
     effectKey === 'checkmate'
-      ? 'fx-wash-mate'
+      ? themeFx.excBg
       : effectKey === 'blunder'
-        ? 'fx-wash-blunder'
+        ? themeFx.blunderBg
         : effectKey === 'best'
-          ? 'fx-wash-best'
+          ? themeFx.bestBg
           : effectKey === 'excellent'
-            ? 'fx-wash-excellent'
+            ? themeFx.excBg
             : effectKey === 'good'
-              ? 'fx-wash-good'
+              ? themeFx.goodBg
               : effectKey === 'miss'
-                ? 'fx-wash-miss'
-                : 'fx-wash-check';
+                ? themeFx.missBg
+                : themeFx.checkBg;
+
+  const stampText =
+    effectKey === 'checkmate'
+      ? themeFx.excText
+      : effectKey === 'blunder'
+        ? themeFx.blunderText
+        : effectKey === 'best'
+          ? themeFx.bestText
+          : effectKey === 'excellent'
+            ? themeFx.excText
+            : effectKey === 'good'
+              ? themeFx.goodText
+              : effectKey === 'miss'
+                ? themeFx.missText
+                : themeFx.checkText;
 
   const labelText = cfg.label.trim();
 
   return (
     <div
       key={`sfx-${effect.key}`}
-      className="screen-fx-root"
+      className={`screen-fx-root fx-theme-${themeId} fx-set-${pieceSetId}`}
       aria-hidden="true"
       style={{
         ['--fx-wash-opacity' as string]: String(Math.min(1, cfg.washIntensity)),
@@ -151,7 +174,7 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({
         ['--fx-stamp-top' as string]: `${cfg.stampTopPercent}%`,
       }}
     >
-      <div className={`fx-wash ${washCls}`} />
+      <div className="fx-wash" style={{ background: washBg }} />
 
       {(effectKey === 'best' || effectKey === 'excellent' || effectKey === 'checkmate') && (
         <div className="fx-light-sweep" />
@@ -181,7 +204,13 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({
       )}
 
       {labelText && (
-        <div className={`fx-stamp ${stampCls}`}>
+        <div
+          className="fx-stamp"
+          style={{
+            backgroundColor: stampBg,
+            color: stampText,
+          }}
+        >
           <span>{labelText}</span>
         </div>
       )}

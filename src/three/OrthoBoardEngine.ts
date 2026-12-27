@@ -17,11 +17,18 @@ import {
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
-// Exact fixed isometric tactics camera angle (non-rotatable except 180 deg turn flip!)
-const BASE_YAW = 0.64; // ~36.7 deg dynamic diamond isometric
-const BASE_PITCH = 0.64; // ~36.7 deg elevation (matches Battle 2: The Icelands)
+export type CameraAngleMode = 'iso' | 'front';
+
+// Locked orthographic camera presets (zero manual orbit dragging; clean 180 deg turn flip!)
+const ISO_YAW = 0.64;
+const ISO_PITCH = 0.66;
+const ISO_FRUSTUM = 16.0;
+
+const FRONT_YAW = 0; // Straight-on classic chess angle keeping full 3D diorama!
+const FRONT_PITCH = 0.88;
+const FRONT_FRUSTUM = 13.6;
+
 const CAM_DIST = 26;
-const FRUSTUM_SIZE = 16.6;
 
 export interface OrthoBoardPiece {
   square: Square;
@@ -35,10 +42,13 @@ export interface OrthoMoveAnim {
   seq: number;
   isCapture?: boolean;
   capturedColor?: Color;
+  wasDragged?: boolean;
 }
 
 export interface OrthoBoardCallbacks {
   onSquareClick: (sq: Square) => void;
+  canDragPiece?: (sq: Square) => boolean;
+  onPieceDrop?: (from: Square, to: Square) => boolean;
 }
 
 interface ActiveHop {
@@ -47,6 +57,7 @@ interface ActiveHop {
   end: THREE.Vector3;
   elapsed: number;
   duration: number;
+  arcHeight: number;
 }
 
 interface ActiveSpark {
@@ -64,12 +75,11 @@ function sqToWorld(sq: Square): THREE.Vector3 {
 }
 
 /**
- * Fixed Isometric Orthographic 3D Diorama Board Engine.
- * Mirrors the hand-illustrated fractured floating island aesthetic:
- * - Parallel orthographic projection (zero manual drag-orbit; smooth 180 deg turn flip!)
- * - Hand-painted beveled stone tiles + glowing perimeter tactical border
- * - Fractured multi-tier outer island cliffs, recessed ice/water channels, obsidian boulders
- * - Crisp inked EdgesGeometry contours + drifting atmospheric motes + levitating relic crystals
+ * Fixed Orthographic 3D Diorama Board Engine.
+ * - Locked ISO or Classic FRONT orthographic angles (zero free drag-orbit)
+ * - Smooth 180 deg perspective flip between White and Black turns
+ * - Silky-smooth 3D Drag-and-Drop + Click-to-Move with zero double-hops
+ * - Fused fractured stone island slab, recessed glowing water pools, twin side braziers, drifting motes
  */
 export class OrthoBoardEngine {
   private container: HTMLElement;
@@ -92,6 +102,10 @@ export class OrthoBoardEngine {
   private hemi!: THREE.HemisphereLight;
   private keyLight!: THREE.DirectionalLight;
   private rimLight!: THREE.DirectionalLight;
+  private brazierLights: THREE.PointLight[] = [];
+  private brazierFlames: THREE.Mesh[] = [];
+  private flameMat!: THREE.MeshBasicMaterial;
+  private flameInnerMat!: THREE.MeshBasicMaterial;
 
   private slabGroup = new THREE.Group();
   private indicatorGroup = new THREE.Group();
@@ -124,10 +138,35 @@ export class OrthoBoardEngine {
   private sparks: ActiveSpark[] = [];
 
   private flipped = false;
-  private camYaw = BASE_YAW;
-  private targetYaw = BASE_YAW;
+  private cameraAngle: CameraAngleMode = 'iso';
+  private camYaw = ISO_YAW;
+  private targetYaw = ISO_YAW;
+  private camPitch = ISO_PITCH;
+  private targetPitch = ISO_PITCH;
+  private camFrustum = ISO_FRUSTUM;
+  private targetFrustum = ISO_FRUSTUM;
+  private zoomScale = 1.0; // 1.0 = full island, up to 2.25 = crisp close-up (no panning!)
+  private allowZoom = true;
+  private cachedW = 640;
+  private cachedH = 640;
+  private lastProjFrustum = -1;
+  private lastProjAspect = -1;
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist: number | null = null;
+
   private hoverSq: Square | null = null;
   private hoverMesh!: THREE.LineSegments;
+
+  // Smooth 3D Drag-and-Drop state
+  private dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private draggingSq: Square | null = null;
+  private draggingMesh: THREE.Group | null = null;
+  private dragStartX = 0;
+  private dragStartY = 0;
+  private dragActive = false;
+  private pointerDown = false;
+  private pointerSq: Square | null = null;
+  private lastDropEnd: { sq: Square; pos: THREE.Vector3 } | null = null;
 
   private selectedSq: Square | null = null;
   private lastFromSq: Square | null = null;
@@ -156,16 +195,18 @@ export class OrthoBoardEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = null;
-    this.scene.fog = new THREE.FogExp2(this.palette.fog, 0.015);
+    this.scene.fog = new THREE.FogExp2(this.palette.fog, 0.014);
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
+    this.cachedW = w;
+    this.cachedH = h;
     const aspect = w / h;
     this.camera = new THREE.OrthographicCamera(
-      (-FRUSTUM_SIZE * aspect) / 2,
-      (FRUSTUM_SIZE * aspect) / 2,
-      FRUSTUM_SIZE / 2,
-      -FRUSTUM_SIZE / 2,
+      (-this.camFrustum * aspect) / 2,
+      (this.camFrustum * aspect) / 2,
+      this.camFrustum / 2,
+      -this.camFrustum / 2,
       0.1,
       90,
     );
@@ -175,12 +216,12 @@ export class OrthoBoardEngine {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 1.05;
     container.appendChild(this.renderer.domElement);
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -192,6 +233,7 @@ export class OrthoBoardEngine {
 
     this.setupLights();
     this.buildSlab();
+    this.buildBraziers();
     this.buildHoverFrame();
     this.buildMotes();
     this.applyTheme(themeId);
@@ -211,16 +253,16 @@ export class OrthoBoardEngine {
   }
 
   private setupLights() {
-    this.hemi = new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.96);
+    this.hemi = new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.98);
     this.scene.add(this.hemi);
 
-    this.keyLight = new THREE.DirectionalLight(this.palette.keyColor, 1.62);
-    this.keyLight.position.set(10, 17, 11);
+    this.keyLight = new THREE.DirectionalLight(this.palette.keyColor, 1.55);
+    this.keyLight.position.set(10, 18, 11);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 48;
-    const d = 9.5;
+    this.keyLight.shadow.camera.far = 44;
+    const d = 8.4;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
@@ -273,17 +315,17 @@ export class OrthoBoardEngine {
       opacity: 0.92,
     });
     this.rockMat = new THREE.MeshStandardMaterial({ color: this.palette.rockHex, roughness: 0.62, metalness: 0.14 });
-    this.inkLineMat = new THREE.LineBasicMaterial({ color: this.palette.inkHex, transparent: true, opacity: 0.52 });
+    this.inkLineMat = new THREE.LineBasicMaterial({ color: this.palette.inkHex, transparent: true, opacity: 0.5 });
 
-    // Soft radial contact shadow beneath the floating island slab (zero square edge seam!)
+    // Soft radial contact shadow directly beneath the floating island slab (zero edge seam!)
     const shadowCanvas = document.createElement('canvas');
     shadowCanvas.width = 256;
     shadowCanvas.height = 256;
     const sctx = shadowCanvas.getContext('2d');
     if (sctx) {
       const grad = sctx.createRadialGradient(128, 128, 28, 128, 128, 124);
-      grad.addColorStop(0, 'rgba(0, 0, 0, 0.52)');
-      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.24)');
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0.5)');
+      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       sctx.fillStyle = grad;
       sctx.fillRect(0, 0, 256, 256);
@@ -297,11 +339,11 @@ export class OrthoBoardEngine {
     floor.position.y = -1.24;
     this.slabGroup.add(floor);
 
-    // Main carved stone/ice tabletop deck with inked edges
+    // Main carved stone/ice tabletop deck with crisp inked edges
     this.addInkedBlock(
-      11.1,
+      11.0,
       0.52,
-      11.1,
+      11.0,
       [
         this.slabSideMat,
         this.slabSideMat,
@@ -316,42 +358,37 @@ export class OrthoBoardEngine {
     );
 
     // Deep stepped bedrock core underneath
-    this.addInkedBlock(10.5, 0.58, 10.5, this.slabDeepMat, 0, -0.82, 0, 0, false);
+    this.addInkedBlock(10.35, 0.58, 10.35, this.slabDeepMat, 0, -0.82, 0, 0, false);
 
-    // Fused fractured cliff ledges & terraced stone overhangs (tightly joined to the deck like Battle 2!)
+    // Fused fractured cliff ledges & terraced stone overhangs
     const ledges: Array<[number, number, number, number, number, number]> = [
-      // Back (-z)
-      [-3.8, -0.44, -5.28, 3.2, 0.72, 1.05],
-      [-0.8, -0.52, -5.36, 3.4, 0.84, 0.96],
-      [2.6, -0.42, -5.26, 3.6, 0.68, 1.08],
-      // Front (+z)
-      [-3.8, -0.48, 5.28, 3.3, 0.76, 1.02],
-      [-0.6, -0.4, 5.36, 3.2, 0.68, 1.1],
-      [2.8, -0.52, 5.3, 3.5, 0.82, 1.0],
-      // Left (-x)
-      [-5.28, -0.46, -3.2, 1.04, 0.74, 3.5],
-      [-5.36, -0.38, 0.1, 0.96, 0.64, 3.4],
-      [-5.26, -0.52, 3.3, 1.06, 0.84, 3.2],
-      // Right (+x)
-      [5.28, -0.44, -3.2, 1.04, 0.72, 3.4],
-      [5.36, -0.52, 0.2, 0.98, 0.82, 3.2],
-      [5.26, -0.4, 3.4, 1.04, 0.66, 3.3],
-      // Thick notched stepped corner bastions (fused cleanly into outer slab!)
-      [-5.12, -0.25, -5.12, 1.65, 0.62, 1.65],
-      [5.12, -0.29, -5.12, 1.62, 0.68, 1.62],
-      [-5.12, -0.27, 5.12, 1.6, 0.66, 1.6],
-      [5.12, -0.23, 5.12, 1.66, 0.6, 1.66],
+      [-3.8, -0.44, -5.22, 3.2, 0.72, 1.0],
+      [-0.7, -0.52, -5.3, 3.4, 0.84, 0.94],
+      [2.6, -0.42, -5.2, 3.5, 0.68, 1.04],
+      [-3.8, -0.48, 5.22, 3.3, 0.76, 1.0],
+      [-0.6, -0.4, 5.3, 3.2, 0.68, 1.08],
+      [2.7, -0.52, 5.24, 3.5, 0.82, 0.98],
+      [-5.22, -0.46, -3.2, 1.0, 0.74, 3.5],
+      [-5.3, -0.38, 0.1, 0.94, 0.64, 3.4],
+      [-5.2, -0.52, 3.3, 1.04, 0.84, 3.2],
+      [5.22, -0.44, -3.2, 1.0, 0.72, 3.4],
+      [5.3, -0.52, 0.2, 0.96, 0.82, 3.2],
+      [5.2, -0.4, 3.4, 1.02, 0.66, 3.3],
+      [-5.06, -0.25, -5.06, 1.62, 0.62, 1.62],
+      [5.06, -0.29, -5.06, 1.6, 0.68, 1.6],
+      [-5.06, -0.27, 5.06, 1.58, 0.66, 1.58],
+      [5.06, -0.23, 5.06, 1.64, 0.6, 1.64],
     ];
     for (const [x, y, z, w, h, d] of ledges) {
       this.addInkedBlock(w, h, d, [this.slabSideMat, this.slabSideMat, this.slabTopMat, this.slabDeepMat, this.slabSideMat, this.slabSideMat], x, y, z);
     }
 
-    // Recessed glossy glacial water/ice channels hugging the outer rim (like Battle 2!)
+    // Recessed glossy water/ice channels hugging the outer rim
     const pools: Array<[number, number, number, number]> = [
-      [-1.0, -4.84, 5.6, 0.78],
-      [-4.86, -1.3, 0.78, 4.9],
-      [4.86, 1.5, 0.76, 4.5],
-      [2.2, 4.86, 3.3, 0.72],
+      [-1.0, -4.8, 5.5, 0.74],
+      [-4.82, -1.3, 0.74, 4.8],
+      [4.82, 1.5, 0.74, 4.4],
+      [2.2, 4.82, 3.2, 0.7],
     ];
     for (const [x, z, w, d] of pools) {
       const pool = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), this.waterMat);
@@ -367,20 +404,18 @@ export class OrthoBoardEngine {
       this.slabGroup.add(frame);
     }
 
-    // Sculpted faceted rock shards & low stepped slate outcrops on dry outer corners (never over water!)
+    // Clean sculpted slate rock shards on outer corners (zero water overlap)
     const rocks: Array<[number, number, number, number, number]> = [
-      [-5.18, 0.14, -5.08, 0.42, 0.75],
-      [5.12, 0.16, -5.12, 0.46, 0.9],
-      [-5.1, 0.1, 5.1, 0.36, 0.65],
-      [5.14, 0.12, 5.12, 0.4, 0.7],
-      [-5.16, 0.08, 2.3, 0.3, 0.58],
-      [5.16, 0.09, -2.0, 0.32, 0.62],
+      [-5.12, 0.14, -5.04, 0.38, 0.72],
+      [5.08, 0.16, -5.08, 0.42, 0.85],
+      [-5.06, 0.1, 5.06, 0.34, 0.62],
+      [5.1, 0.12, 5.08, 0.36, 0.66],
     ];
     for (let i = 0; i < rocks.length; i++) {
       const [x, y, z, rad, sy] = rocks[i];
       const rGeom = new THREE.DodecahedronGeometry(rad, 0);
       const rMesh = new THREE.Mesh(rGeom, this.rockMat);
-      rMesh.scale.set(1.25, sy, 1.05);
+      rMesh.scale.set(1.2, sy, 1.05);
       rMesh.position.set(x, y, z);
       rMesh.rotation.set(0.2 * i, i * 1.1, 0.15);
       rMesh.castShadow = true;
@@ -394,7 +429,7 @@ export class OrthoBoardEngine {
       this.slabGroup.add(rEdge);
     }
 
-    // Crisp continuous tactical perimeter rim line hugging the 8x8 arena (signature crimson line!)
+    // Crisp continuous tactical perimeter rim line hugging the 8x8 arena
     const barThick = 0.068;
     const barLen = 8.18;
     const hGeom = new THREE.BoxGeometry(barLen, 0.055, barThick);
@@ -409,7 +444,6 @@ export class OrthoBoardEngine {
     rightBar.position.set(4.07, 0.015, 0);
     this.slabGroup.add(topBar, botBar, leftBar, rightBar);
 
-    // Subtle stepped corner brackets on the perimeter rim
     for (const [cx, cz] of [
       [-4.07, -4.07],
       [4.07, -4.07],
@@ -421,7 +455,7 @@ export class OrthoBoardEngine {
       this.slabGroup.add(pin);
     }
 
-    // 64 sculpted hand-painted bevel tiles with crisp recessed grout seams
+    // 64 sculpted hand-painted bevel tiles
     this.lightSqMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.56, metalness: 0.03 });
     this.darkSqMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.58, metalness: 0.04 });
     const tileGeom = new THREE.BoxGeometry(0.96, 0.075, 0.96);
@@ -440,14 +474,14 @@ export class OrthoBoardEngine {
       }
     }
 
-    // Rim coordinates (a-h & 1-8) printed cleanly on the outer stone shelf
-    const coordGeom = new THREE.PlaneGeometry(0.42, 0.42);
+    // Subtle rim coordinates along stone apron edge
+    const coordGeom = new THREE.PlaneGeometry(0.4, 0.4);
     for (let f = 0; f < 8; f++) {
       const tex = createGoldLabelTexture(FILES[f], { color: '#ffffff' });
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
       const mesh = new THREE.Mesh(coordGeom, mat);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(f - 3.5, -0.015, 4.38);
+      mesh.position.set(f - 3.5, -0.015, 4.35);
       this.slabGroup.add(mesh);
       this.labelMats.push({ mat, isLightSide: f % 2 === 0 });
     }
@@ -456,27 +490,66 @@ export class OrthoBoardEngine {
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
       const mesh = new THREE.Mesh(coordGeom, mat);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(-4.38, -0.015, r - 3.5);
+      mesh.position.set(-4.35, -0.015, r - 3.5);
       this.slabGroup.add(mesh);
       this.labelMats.push({ mat, isLightSide: r % 2 === 0 });
     }
   }
 
+  private buildBraziers() {
+    // Symmetrical twin glowing side torches/braziers anchored onto left & right cliff edges!
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#39414f', roughness: 0.45, metalness: 0.65 });
+    this.flameMat = new THREE.MeshBasicMaterial({ color: '#ff8a24', transparent: true, opacity: 0.92 });
+    this.flameInnerMat = new THREE.MeshBasicMaterial({ color: '#fff3a1', transparent: true, opacity: 0.96 });
+
+    for (const side of [-1, 1]) {
+      const g = new THREE.Group();
+      // Bracket arm curving out cleanly from slab edge
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 5.2, -0.32, 0),
+        new THREE.Vector3(side * 5.95, -0.1, 0),
+        new THREE.Vector3(side * 6.08, 0.7, 0),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 14, 0.08, 10, false), ironMat);
+      arm.castShadow = true;
+      g.add(arm);
+
+      // Sleek bowl
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.16, 0.24, 16), ironMat);
+      bowl.position.set(side * 6.08, 0.82, 0);
+      bowl.castShadow = true;
+      g.add(bowl);
+
+      // Layered stylized flame/crystal glow
+      const outer = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 14), this.flameMat);
+      outer.position.set(side * 6.08, 1.24, 0);
+      g.add(outer);
+      this.brazierFlames.push(outer);
+
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.44, 12), this.flameInnerMat);
+      inner.position.set(side * 6.08, 1.16, 0);
+      g.add(inner);
+      this.brazierFlames.push(inner);
+
+      this.slabGroup.add(g);
+    }
+  }
+
   private buildHoverFrame() {
     const geom = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.95, 0.04, 0.95));
-    const mat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72 });
+    const mat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.78 });
     this.hoverMesh = new THREE.LineSegments(geom, mat);
     this.hoverMesh.visible = false;
   }
 
   private buildMotes() {
-    const count = 54;
+    const count = 48;
     const pos = new Float32Array(count * 3);
     this.moteSeeds = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const x = (Math.random() - 0.5) * 14.5;
-      const y = Math.random() * 4.5 - 0.8;
-      const z = (Math.random() - 0.5) * 14.5;
+      const x = (Math.random() - 0.5) * 15;
+      const y = Math.random() * 4.5 - 0.6;
+      const z = (Math.random() - 0.5) * 15;
       pos[i * 3] = x;
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
@@ -490,7 +563,7 @@ export class OrthoBoardEngine {
       color: this.palette.moteColor,
       size: 0.14,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.62,
       depthWrite: false,
     });
     this.motes = new THREE.Points(geom, this.moteMat);
@@ -510,7 +583,6 @@ export class OrthoBoardEngine {
     this.keyLight.color.set(p.keyColor);
     this.rimLight.color.set(p.rimColor);
 
-    // Dispose previous procedural theme textures before rebuilding
     for (const t of this.themeTexs) t.dispose();
     this.themeTexs = [];
 
@@ -543,6 +615,13 @@ export class OrthoBoardEngine {
     this.inkLineMat.color.set(p.inkHex);
     this.moteMat.color.set(p.moteColor);
 
+    // Match twin corner brazier glow to theme vibe!
+    const flameOuter = themeId === 'manga' ? '#e2e8f0' : themeId === 'anime' ? '#ff5994' : themeId === 'synth-neon' ? '#22d3ee' : themeId === 'iceland-tactics' ? '#58c4f6' : p.sparkColors[0];
+    const flameCore = themeId === 'manga' ? '#ffffff' : '#fff8cf';
+    this.flameMat.color.set(flameOuter);
+    this.flameInnerMat.color.set(flameCore);
+    for (const l of this.brazierLights) l.color.set(flameOuter);
+
     for (const item of this.labelMats) {
       item.mat.color.set(item.isLightSide ? p.coordLight : p.coordDark);
     }
@@ -558,17 +637,54 @@ export class OrthoBoardEngine {
     this.rebuildPieces(this.currentPieces);
   }
 
+  private syncTargetCamera() {
+    const baseYaw = this.cameraAngle === 'front' ? FRONT_YAW : ISO_YAW;
+    const baseFrustum = this.cameraAngle === 'front' ? FRONT_FRUSTUM : ISO_FRUSTUM;
+    this.targetYaw = baseYaw + (this.flipped ? Math.PI : 0);
+    this.targetPitch = this.cameraAngle === 'front' ? FRONT_PITCH : ISO_PITCH;
+    this.targetFrustum = baseFrustum / this.zoomScale;
+  }
+
+  public setAllowZoom(allow: boolean) {
+    this.allowZoom = allow;
+    if (!allow && this.zoomScale !== 1.0) {
+      this.zoomScale = 1.0;
+      this.syncTargetCamera();
+    }
+  }
+
+  public setZoom(scale: number) {
+    if (!this.allowZoom) return;
+    this.zoomScale = THREE.MathUtils.clamp(scale, 1.0, 2.25);
+    this.syncTargetCamera();
+  }
+
+  public resetZoom() {
+    this.zoomScale = 1.0;
+    this.syncTargetCamera();
+  }
+
   public setFlipped(flipped: boolean) {
     if (this.flipped === flipped) return;
     this.flipped = flipped;
-    this.targetYaw = BASE_YAW + (flipped ? Math.PI : 0);
+    this.syncTargetCamera();
   }
 
-  public setViewMode(_iso: boolean) {
-    // Fixed isometric perspective only (non-rotatable, flips 180 deg per player turn!)
+  public setCameraAngle(angle: CameraAngleMode) {
+    if (this.cameraAngle === angle) return;
+    this.cameraAngle = angle;
+    this.syncTargetCamera();
   }
 
   public syncBoard(pieces: OrthoBoardPiece[], anim?: OrthoMoveAnim) {
+    // Release any stale drag safely if state updates underneath
+    if (this.draggingMesh) {
+      this.draggingMesh.scale.setScalar(1);
+      this.draggingMesh = null;
+      this.draggingSq = null;
+      this.dragActive = false;
+    }
+
     const isFreshReset = pieces.length >= 32 && this.currentPieces.length < 32;
     this.currentPieces = pieces;
 
@@ -585,7 +701,7 @@ export class OrthoBoardEngine {
 
     if (anim.isCapture) {
       this.spawnSparks(anim.to, 16);
-      this.shakeTimer = 0.22;
+      this.shakeTimer = 0.2;
       const victim = this.pieceMeshes.get(anim.to);
       if (victim) {
         this.pieceGroup.remove(victim);
@@ -598,12 +714,17 @@ export class OrthoBoardEngine {
     if (mover) {
       this.pieceMeshes.delete(anim.from);
       this.pieceMeshes.set(anim.to, mover);
+      const dropStart =
+        this.lastDropEnd && this.lastDropEnd.sq === anim.to ? this.lastDropEnd.pos : mover.position.clone();
+      this.lastDropEnd = null;
+
       this.activeHops.push({
         mesh: mover,
-        start: mover.position.clone(),
+        start: dropStart,
         end: endPos,
         elapsed: 0,
-        duration: 0.3,
+        duration: anim.wasDragged ? 0.1 : 0.22,
+        arcHeight: anim.wasDragged ? 0.08 : 0.95,
       });
     }
 
@@ -690,7 +811,6 @@ export class OrthoBoardEngine {
       shaft.rotation.y = ang;
       this.arrowGroup.add(shaft);
 
-      // Glowing filled diamond arrowhead on destination square
       const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat);
       head.scale.set(1.12, 0.3, 1.12);
       head.position.set(to.x, 0.088, to.z);
@@ -747,7 +867,7 @@ export class OrthoBoardEngine {
       if (border) {
         const frame = new THREE.LineSegments(
           new THREE.EdgesGeometry(new THREE.BoxGeometry(0.95, 0.03, 0.95)),
-          new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }),
+          new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88 }),
         );
         frame.position.set(pos.x, y + 0.015, pos.z);
         this.indicatorGroup.add(frame);
@@ -774,7 +894,6 @@ export class OrthoBoardEngine {
           ring.position.set(pos.x, 0.108, pos.z);
           this.indicatorGroup.add(ring);
         } else {
-          // Crisp high-contrast dual-layer diamond move pip (readable on every square!)
           const outer = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.165, 0),
             new THREE.MeshBasicMaterial({
@@ -793,7 +912,7 @@ export class OrthoBoardEngine {
             new THREE.MeshBasicMaterial({
               color: '#ffffff',
               transparent: true,
-              opacity: 0.9,
+              opacity: 0.92,
               depthWrite: false,
             }),
           );
@@ -829,19 +948,24 @@ export class OrthoBoardEngine {
   }
 
   private updateCamera() {
-    const w = Math.max(1, this.container.clientWidth);
-    const h = Math.max(1, this.container.clientHeight);
-    const aspect = w / h;
-    this.camera.left = (-FRUSTUM_SIZE * aspect) / 2;
-    this.camera.right = (FRUSTUM_SIZE * aspect) / 2;
-    this.camera.top = FRUSTUM_SIZE / 2;
-    this.camera.bottom = -FRUSTUM_SIZE / 2;
-    this.camera.updateProjectionMatrix();
+    const aspect = this.cachedW / Math.max(1, this.cachedH);
+    if (
+      Math.abs(this.camFrustum - this.lastProjFrustum) > 0.001 ||
+      Math.abs(aspect - this.lastProjAspect) > 0.001
+    ) {
+      this.camera.left = (-this.camFrustum * aspect) / 2;
+      this.camera.right = (this.camFrustum * aspect) / 2;
+      this.camera.top = this.camFrustum / 2;
+      this.camera.bottom = -this.camFrustum / 2;
+      this.camera.updateProjectionMatrix();
+      this.lastProjFrustum = this.camFrustum;
+      this.lastProjAspect = aspect;
+    }
 
-    const shake = this.shakeTimer > 0 ? Math.sin(this.clockTime * 68) * this.shakeTimer * 0.28 : 0;
-    const x = CAM_DIST * Math.cos(BASE_PITCH) * Math.sin(this.camYaw) + shake;
-    const y = CAM_DIST * Math.sin(BASE_PITCH);
-    const z = CAM_DIST * Math.cos(BASE_PITCH) * Math.cos(this.camYaw) - shake * 0.6;
+    const shake = this.shakeTimer > 0 ? Math.sin(this.clockTime * 68) * this.shakeTimer * 0.26 : 0;
+    const x = CAM_DIST * Math.cos(this.camPitch) * Math.sin(this.camYaw) + shake;
+    const y = CAM_DIST * Math.sin(this.camPitch);
+    const z = CAM_DIST * Math.cos(this.camPitch) * Math.cos(this.camYaw) - shake * 0.6;
     this.camera.position.set(x, y, z);
     this.camera.lookAt(0, -0.05, 0);
   }
@@ -853,20 +977,30 @@ export class OrthoBoardEngine {
     this.lastTime = now;
     this.clockTime += dt;
 
-    // Smooth perspective flip between White and Black turns (fixed angle otherwise!)
-    this.camYaw += (this.targetYaw - this.camYaw) * Math.min(1, dt * 6.2);
+    // Smoothly interpolate between ISO <-> FRONT presets and 180 deg turn flips
+    const lerpSpeed = Math.min(1, dt * 6.5);
+    this.camYaw += (this.targetYaw - this.camYaw) * lerpSpeed;
+    this.camPitch += (this.targetPitch - this.camPitch) * lerpSpeed;
+    this.camFrustum += (this.targetFrustum - this.camFrustum) * lerpSpeed;
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     this.updateCamera();
 
-    // Gentle idle levitation on arcane Rook/Bishop/Queen relic crystals
+    // Gentle living flicker on twin side braziers
+    for (let i = 0; i < this.brazierFlames.length; i++) {
+      const f = this.brazierFlames[i];
+      const pulse = 0.92 + Math.sin(this.clockTime * 9 + i * 2.1) * 0.08 + Math.sin(this.clockTime * 15 + i) * 0.04;
+      f.scale.set(pulse, 0.9 + pulse * 0.16, pulse);
+    }
+
+    // Gentle idle levitation on Rook/Bishop/Queen relic orbs
     for (const obj of this.bobTargets) {
       const base = (obj.userData.baseY as number) ?? obj.position.y;
       const phase = (obj.userData.phase as number) ?? 0;
-      obj.position.y = base + Math.sin(this.clockTime * 2.4 + phase) * 0.048;
-      obj.rotation.y += dt * 0.9;
+      obj.position.y = base + Math.sin(this.clockTime * 2.3 + phase) * 0.045;
+      obj.rotation.y += dt * 0.8;
     }
 
-    // Drifting ambient dust/snow/spark motes around the floating island
+    // Drifting ambient motes
     const posAttr = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute;
     const arr = posAttr.array as Float32Array;
     for (let i = 0; i < posAttr.count; i++) {
@@ -875,25 +1009,26 @@ export class OrthoBoardEngine {
       const baseX = this.moteSeeds[i * 3 + 2];
       arr[i * 3 + 1] += spd * dt;
       arr[i * 3] = baseX + Math.sin(this.clockTime * 0.7 + ph) * 0.35;
-      if (arr[i * 3 + 1] > 4.2) arr[i * 3 + 1] = -0.8;
+      if (arr[i * 3 + 1] > 4.2) arr[i * 3 + 1] = -0.6;
     }
     posAttr.needsUpdate = true;
 
-    // Parabolic piece move hops
+    // Smooth piece move hops / quick drag settles
     for (let i = this.activeHops.length - 1; i >= 0; i--) {
       const hop = this.activeHops[i];
       hop.elapsed += dt;
       const t = Math.min(1, hop.elapsed / hop.duration);
       const ease = 1 - Math.pow(1 - t, 3);
       hop.mesh.position.lerpVectors(hop.start, hop.end, ease);
-      hop.mesh.position.y = Math.sin(t * Math.PI) * 1.15;
+      hop.mesh.position.y =
+        THREE.MathUtils.lerp(hop.start.y, hop.end.y, ease) + Math.sin(t * Math.PI) * hop.arcHeight;
       if (t >= 1) {
         hop.mesh.position.copy(hop.end);
         this.activeHops.splice(i, 1);
       }
     }
 
-    // Capture sparks burst
+    // Capture spark bursts
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const sp = this.sparks[i];
       sp.elapsed += dt;
@@ -912,7 +1047,7 @@ export class OrthoBoardEngine {
       (sp.mesh.material as THREE.MeshBasicMaterial).opacity = 1 - t;
     }
 
-    // Dramatic toppled checkmate King
+    // Toppled checkmate King
     if (this.toppledKing && this.toppleProg < 1) {
       this.toppleProg = Math.min(1, this.toppleProg + dt * 2.5);
       const ease = 1 - Math.pow(1 - this.toppleProg, 2.4);
@@ -923,31 +1058,112 @@ export class OrthoBoardEngine {
     this.renderer.render(this.scene, this.camera);
   };
 
-  private getSquareAt(e: PointerEvent): Square | null {
+  private getNDC(e: PointerEvent): THREE.Vector2 {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+    return new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+  }
 
-    const pHits = this.raycaster.intersectObjects(this.pieceGroup.children, true);
-    if (pHits.length > 0) {
-      let cur: THREE.Object3D | null = pHits[0].object;
-      while (cur && cur.parent !== this.pieceGroup) cur = cur.parent;
-      if (cur) {
-        for (const [sq, mesh] of this.pieceMeshes.entries()) {
-          if (mesh === cur) return sq;
+  private getSquareAt(e: PointerEvent): Square | null {
+    // O(1) analytic ground-plane picking (zero laggy triangle raycasts across 32 piece meshes!)
+    this.raycaster.setFromCamera(this.getNDC(e), this.camera);
+    const pt = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(this.dragPlane, pt)) return null;
+    const f = Math.round(pt.x + 3.5);
+    const r = Math.round(3.5 - pt.z);
+    if (f < 0 || f > 7 || r < 0 || r > 7) return null;
+    return `${FILES[f]}${r + 1}` as Square;
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    if (!this.allowZoom) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.14 : 0.14;
+    this.setZoom(this.zoomScale + delta);
+  };
+
+  private onPointerDown = (e: PointerEvent) => {
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.activePointers.size === 2) {
+      // Cancel piece drag when starting 2-finger pinch zoom
+      if (this.draggingMesh) {
+        this.draggingMesh.scale.setScalar(1);
+        this.draggingMesh = null;
+        this.draggingSq = null;
+        this.dragActive = false;
+      }
+      const pts = Array.from(this.activePointers.values());
+      this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      this.pointerDown = false;
+      return;
+    }
+
+    if (e.button !== 0) return;
+    const sq = this.getSquareAt(e);
+    this.pointerDown = true;
+    this.pointerSq = sq;
+    this.dragStartX = e.clientX;
+    this.dragStartY = e.clientY;
+    this.dragActive = false;
+
+    if (sq && this.callbacks.canDragPiece?.(sq)) {
+      const mesh = this.pieceMeshes.get(sq) ?? null;
+      if (mesh) {
+        this.draggingSq = sq;
+        this.draggingMesh = mesh;
+      }
+    }
+  };
+
+  private onPointerMove = (e: PointerEvent) => {
+    if (this.activePointers.has(e.pointerId)) {
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (this.activePointers.size === 2) {
+      const pts = Array.from(this.activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (this.lastPinchDist !== null && dist > 10) {
+        this.setZoom(this.zoomScale * (dist / this.lastPinchDist));
+      }
+      this.lastPinchDist = dist;
+      return;
+    }
+
+    // Active 3D piece drag tracking
+    if (this.pointerDown && this.draggingMesh && this.draggingSq) {
+      if (!this.dragActive && Math.hypot(e.clientX - this.dragStartX, e.clientY - this.dragStartY) > 7) {
+        this.dragActive = true;
+        this.draggingMesh.scale.setScalar(1.08);
+        // Fire click once when drag starts so legal target rings immediately appear!
+        if (this.selectedSq !== this.draggingSq) {
+          this.callbacks.onSquareClick(this.draggingSq);
         }
+      }
+
+      if (this.dragActive) {
+        this.raycaster.setFromCamera(this.getNDC(e), this.camera);
+        const hitPt = new THREE.Vector3();
+        if (this.raycaster.ray.intersectPlane(this.dragPlane, hitPt)) {
+          hitPt.x = THREE.MathUtils.clamp(hitPt.x, -4.1, 4.1);
+          hitPt.z = THREE.MathUtils.clamp(hitPt.z, -4.1, 4.1);
+          this.draggingMesh.position.set(hitPt.x, 0.62, hitPt.z);
+        }
+
+        const underSq = this.getSquareAt(e);
+        if (underSq) {
+          const pos = sqToWorld(underSq);
+          this.hoverMesh.position.set(pos.x, 0.045, pos.z);
+          this.hoverMesh.visible = true;
+          this.hoverSq = underSq;
+        } else {
+          this.hoverMesh.visible = false;
+        }
+        return;
       }
     }
 
-    const tHits = this.raycaster.intersectObjects(Array.from(this.squareMeshes.values()), false);
-    if (tHits.length > 0) {
-      return (tHits[0].object.userData.square as Square) ?? null;
-    }
-    return null;
-  }
-
-  private onPointerMove = (e: PointerEvent) => {
     const sq = this.getSquareAt(e);
     if (sq !== this.hoverSq) {
       this.hoverSq = sq;
@@ -961,29 +1177,77 @@ export class OrthoBoardEngine {
     }
   };
 
-  private onPointerLeave = () => {
-    this.hoverSq = null;
-    this.hoverMesh.visible = false;
+  private onPointerUp = (e: PointerEvent) => {
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size < 2) {
+      this.lastPinchDist = null;
+    }
+    if (!this.pointerDown) return;
+    this.pointerDown = false;
+
+    if (this.dragActive && this.draggingSq && this.draggingMesh) {
+      const fromSq = this.draggingSq;
+      const mesh = this.draggingMesh;
+      const dropPos = mesh.position.clone();
+      mesh.scale.setScalar(1);
+      this.draggingMesh = null;
+      this.draggingSq = null;
+      this.dragActive = false;
+
+      const toSq = this.getSquareAt(e);
+      if (toSq && toSq !== fromSq && this.callbacks.onPieceDrop) {
+        this.lastDropEnd = { sq: toSq, pos: dropPos };
+        const accepted = this.callbacks.onPieceDrop(fromSq, toSq);
+        if (accepted) return;
+        this.lastDropEnd = null;
+      }
+
+      // Snap cleanly back onto origin square if invalid drop
+      const origin = sqToWorld(fromSq);
+      this.activeHops.push({
+        mesh,
+        start: dropPos,
+        end: origin,
+        elapsed: 0,
+        duration: 0.14,
+        arcHeight: 0.15,
+      });
+      return;
+    }
+
+    this.draggingMesh = null;
+    this.draggingSq = null;
+    this.dragActive = false;
+
+    if (e.button === 0 && this.pointerSq) {
+      this.callbacks.onSquareClick(this.pointerSq);
+    }
   };
 
-  private onPointerUp = (e: PointerEvent) => {
-    if (e.button !== 0) return;
-    const sq = this.getSquareAt(e);
-    if (sq) this.callbacks.onSquareClick(sq);
+  private onPointerLeave = () => {
+    if (!this.dragActive) {
+      this.hoverSq = null;
+      this.hoverMesh.visible = false;
+    }
   };
 
   private onResize = () => {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
+    this.cachedW = w;
+    this.cachedH = h;
     this.renderer.setSize(w, h);
     this.updateCamera();
   };
 
   private bindEvents() {
     const dom = this.renderer.domElement;
-    dom.addEventListener('pointermove', this.onPointerMove);
+    dom.addEventListener('wheel', this.onWheel, { passive: false });
+    dom.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
     dom.addEventListener('pointerleave', this.onPointerLeave);
-    dom.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('resize', this.onResize);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.onResize());
@@ -995,9 +1259,12 @@ export class OrthoBoardEngine {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     const dom = this.renderer.domElement;
-    dom.removeEventListener('pointermove', this.onPointerMove);
+    dom.removeEventListener('wheel', this.onWheel);
+    dom.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
     dom.removeEventListener('pointerleave', this.onPointerLeave);
-    dom.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('resize', this.onResize);
     this.resizeObserver?.disconnect();
     for (const t of this.themeTexs) t.dispose();

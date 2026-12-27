@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import { ChessBoard, type LastMoveInfo } from './components/ChessBoard';
 import { Ortho3DBoard } from './components/Ortho3DBoard';
-import type { OrthoBoardPiece } from './three/OrthoBoardEngine';
-import { ChessPiece } from './components/ChessPiece';
+import type { CameraAngleMode, OrthoBoardPiece } from './three/OrthoBoardEngine';
+import { THEME_FX_PALETTES } from './three/orthoThemes';
 import { FallenPile } from './components/FallenPile';
 import {
   ScreenFX,
@@ -147,7 +147,10 @@ export default function App() {
   const routeTransSeqRef = useRef(0);
   const [gameMode, setGameMode] = useState<GameMode>('solo');
   const [flipped, setFlipped] = useState(false);
+  const [cameraAngle, setCameraAngle] = useState<CameraAngleMode>('iso');
   const [orthoSelectedSq, setOrthoSelectedSq] = useState<Square | null>(null);
+  const lastMoveWasDragRef = useRef(false);
+  const flipDelayTimerRef = useRef<number | null>(null);
   const [lastMove, setLastMove] = useState<LastMoveInfo | null>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   const [moveEvals, setMoveEvals] = useState<MoveEvaluation[]>([]);
@@ -158,6 +161,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playModalOpen, setPlayModalOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [movesOpen, setMovesOpen] = useState(false);
   const [fxConfig, setFxConfig] = useState<FxConfig>(() => loadFxConfig());
   const [skin, setSkin] = useState<SkinSelection>(() => loadSkinSelection());
   const [draftSkin, setDraftSkin] = useState<SkinSelection>(() => loadSkinSelection());
@@ -608,6 +612,10 @@ export default function App() {
     const undone = chessRef.current.undo();
     if (!undone) return;
     setOrthoSelectedSq(null);
+    if (flipDelayTimerRef.current) {
+      window.clearTimeout(flipDelayTimerRef.current);
+      flipDelayTimerRef.current = null;
+    }
     clearEndTimers();
     setActiveEnd(null);
     setEndClosing(false);
@@ -680,8 +688,14 @@ export default function App() {
         const currentAnimSeq = animSeqRef.current;
 
         if (gameMode === 'solo' && !nextStatus.isGameOver) {
-          setFlipped(nextStatus.turn === 'b');
+          if (flipDelayTimerRef.current) window.clearTimeout(flipDelayTimerRef.current);
+          const nextTurn = nextStatus.turn;
+          flipDelayTimerRef.current = window.setTimeout(() => {
+            setFlipped(nextTurn === 'b');
+            flipDelayTimerRef.current = null;
+          }, _wasDragged ? 220 : 300);
         }
+        lastMoveWasDragRef.current = _wasDragged;
 
         // Check if Stockfish ALREADY cached the exact analysis for fenBefore (instant 0ms!)
         const cachedBefore = stockfishEngine.getCachedAnalysis(fenBefore);
@@ -899,6 +913,16 @@ export default function App() {
 
   const topOwner = flipped ? 'w' : 'b';
   const bottomOwner = flipped ? 'b' : 'w';
+  const themeFx = THEME_FX_PALETTES[activeThemeId];
+
+  const getThemedGradeColors = (grade: string): { bg: string; text: string } => {
+    if (grade === 'best') return { bg: themeFx.bestBg, text: themeFx.bestText };
+    if (grade === 'excellent') return { bg: themeFx.excBg, text: themeFx.excText };
+    if (grade === 'good') return { bg: themeFx.goodBg, text: themeFx.goodText };
+    if (grade === 'miss') return { bg: themeFx.missBg, text: themeFx.missText };
+    if (grade === 'blunder') return { bg: themeFx.blunderBg, text: themeFx.blunderText };
+    return { bg: 'transparent', text: 'inherit' };
+  };
 
   const latestEval = lastMove?.evaluation;
 
@@ -991,6 +1015,31 @@ export default function App() {
     [hasStarted, isBoardInteractive, orthoSelectedSq, getLegalMoves, handleMove, status.turn, handleInteractBeforePlay],
   );
 
+  const canOrthoDrag = useCallback(
+    (sq: Square) => {
+      if (!isBoardInteractive) return false;
+      const p = chessRef.current.get(sq);
+      return Boolean(p && p.color === status.turn);
+    },
+    [isBoardInteractive, status.turn],
+  );
+
+  const handleOrthoPieceDrop = useCallback(
+    (from: Square, to: Square): boolean => {
+      if (!isBoardInteractive) return false;
+      const legal = getLegalMoves(from);
+      const match = legal.find((m) => m.to === to);
+      if (!match) return false;
+      const ok = handleMove(from, to, match.flags.includes('p') ? 'q' : undefined, true);
+      if (ok) {
+        setOrthoSelectedSq(null);
+        return true;
+      }
+      return false;
+    },
+    [isBoardInteractive, getLegalMoves, handleMove],
+  );
+
   // Keep unused ChessBoard import satisfied without altering Solo logic
   void ChessBoard;
 
@@ -1027,6 +1076,8 @@ export default function App() {
           effect={screenFX}
           season={season}
           fxConfig={previewFxOverride ?? fxConfig}
+          themeId={activeThemeId}
+          pieceSetId={activePieceSetId}
         />
       )}
 
@@ -1120,7 +1171,7 @@ export default function App() {
       <div
         className={[
           'app-stage',
-          hasStarted ? 'stage-playing' : '',
+          hasStarted ? 'stage-solo-fullscreen' : '',
           stageShake === 'heavy' ? 'stage-shake-heavy' : '',
           stageShake === 'soft' ? 'stage-shake-soft' : '',
         ]
@@ -1130,347 +1181,192 @@ export default function App() {
           ['--shake-scale' as string]: String(activeShakeScale),
         }}
       >
-        {/* Dominant Chess Board + Side Broken-Pieces Graveyards */}
-        <section className="board-column" aria-label="Chess board">
-          {hasStarted && (
-            <div className="piles-rail" aria-label="Captured broken pieces">
-              <FallenPile
-                owner={topOwner}
-                tokens={topOwner === 'w' ? captured.whiteCaptured : captured.blackCaptured}
-                score={topOwner === 'w' ? captured.whiteScore : captured.blackScore}
-                advantage={topOwner === 'w' ? captured.whiteAdvantage : captured.blackAdvantage}
-                position="top"
-                isActiveTurn={status.turn === topOwner && !status.isGameOver}
-                isGameOver={status.isGameOver}
-              />
-
-              {/* Minimal inverted King turn badge (black square for White, white square for Black) */}
-              <div
-                className={[
-                  'rail-turn-badge',
-                  status.isGameOver
-                    ? status.isDraw
-                      ? 'rail-badge-draw'
-                      : 'rail-badge-win'
-                    : status.inCheck
-                      ? 'rail-badge-check'
-                      : status.turn === 'w'
-                        ? 'rail-badge-for-white'
-                        : 'rail-badge-for-black',
-                ].join(' ')}
-                aria-label={status.isGameOver ? status.headline : `${status.turn === 'w' ? 'White' : 'Black'} to move`}
-                title={status.isGameOver ? status.headline : `${status.turn === 'w' ? 'White' : 'Black'} to move`}
-              >
-                <ChessPiece
-                  type="k"
-                  color={status.winner ?? status.turn}
-                  className="rail-king-svg"
+        {hasStarted ? (
+          <div className="solo-hud-shell">
+            {/* Minimal Floating Top HUD Bar (Compact Trays Left, Live Grade Center, Moves+Settings Right) */}
+            <header className="solo-hud-top">
+              <div className="solo-trays-group" aria-label="Player scores and captured pieces">
+                <FallenPile
+                  owner={topOwner}
+                  tokens={topOwner === 'w' ? captured.whiteCaptured : captured.blackCaptured}
+                  score={topOwner === 'w' ? captured.whiteScore : captured.blackScore}
+                  advantage={topOwner === 'w' ? captured.whiteAdvantage : captured.blackAdvantage}
+                  position="top"
+                  isActiveTurn={status.turn === topOwner && !status.isGameOver}
+                  isGameOver={status.isGameOver}
+                />
+                <FallenPile
+                  owner={bottomOwner}
+                  tokens={bottomOwner === 'w' ? captured.whiteCaptured : captured.blackCaptured}
+                  score={bottomOwner === 'w' ? captured.whiteScore : captured.blackScore}
+                  advantage={bottomOwner === 'w' ? captured.whiteAdvantage : captured.blackAdvantage}
+                  position="bottom"
+                  isActiveTurn={status.turn === bottomOwner && !status.isGameOver}
+                  isGameOver={status.isGameOver}
                 />
               </div>
 
-              <FallenPile
-                owner={bottomOwner}
-                tokens={bottomOwner === 'w' ? captured.whiteCaptured : captured.blackCaptured}
-                score={bottomOwner === 'w' ? captured.whiteScore : captured.blackScore}
-                advantage={bottomOwner === 'w' ? captured.whiteAdvantage : captured.blackAdvantage}
-                position="bottom"
-                isActiveTurn={status.turn === bottomOwner && !status.isGameOver}
-                isGameOver={status.isGameOver}
-              />
-            </div>
-          )}
-
-          <Ortho3DBoard
-            pieces={orthoPieces}
-            themeId={activeThemeId}
-            pieceSetId={activePieceSetId}
-            flipped={flipped}
-            selectedSquare={orthoSelectedSq}
-            legalTargets={orthoLegalTargets}
-            lastFrom={lastMove?.from ?? null}
-            lastTo={lastMove?.to ?? null}
-            checkedSquare={status.checkedSquare}
-            checkmateSquare={status.isCheckmate ? status.checkedSquare : null}
-            showPaths={prefs.showPaths}
-            hintMoves={guidanceOn && gameMode === 'solo' && prefs.showPaths ? hintMoves : []}
-            anim={
-              lastMove && lastMove.shouldAnimate
-                ? {
-                    from: lastMove.from,
-                    to: lastMove.to,
-                    seq: lastMove.animSeq,
-                    isCapture: lastMove.isCapture,
-                  }
-                : undefined
-            }
-            onSquareClick={handleOrthoSquareClick}
-          />
-        </section>
-
-        {/* Minimal Chess.com-style Side Panel */}
-        <aside className="side-column">
-          {!hasStarted ? (
-            <div className="start-panel">
-              <div className="brand-block">
-                <div className="brand-badge">
-                  <img
-                    src="/logo_chessmaxx.svg"
-                    alt="Chess Maxx logo"
-                    className="brand-logo-inner"
-                  />
-                </div>
-                <h1 className="brand-title">
-                  Chess Ma<FaintedXX className="fainted-xx fainted-xx-lg" />
-                </h1>
-              </div>
-
-              <div className="mode-buttons">
-                <button
-                  type="button"
-                  className={`btn-play btn-with-icon${nudgePlay ? ' btn-nudge' : ''}`}
-                  onClick={() => setPlayModalOpen(true)}
-                  onAnimationEnd={() => setNudgePlay(false)}
-                >
-                  <svg viewBox="0 0 24 24" className="mode-btn-svg" fill="currentColor" aria-hidden="true">
-                    <path d="M7 4.8v14.4c0 1.2 1.3 1.9 2.3 1.3l11.2-7.2c.9-.6.9-2 0-2.6L9.3 3.5C8.3 2.9 7 3.6 7 4.8z" />
-                  </svg>
-                  <span>Play</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="btn-brawl btn-with-icon"
-                  onClick={handleOpenBrawl}
-                >
-                  <svg viewBox="0 0 24 24" className="mode-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />
-                    <line x1="13" y1="19" x2="19" y2="13" />
-                    <line x1="16" y1="16" x2="20" y2="20" />
-                    <line x1="19" y1="21" x2="21" y2="19" />
-                    <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />
-                    <line x1="5" y1="14" x2="9" y2="18" />
-                    <line x1="7" y1="17" x2="4" y2="20" />
-                    <line x1="3" y1="19" x2="5" y2="21" />
-                  </svg>
-                  <span>Brawl</span>
-                </button>
-
-                <div className="menu-utility-row">
-                  <button
-                    type="button"
-                    className="btn-utility"
-                    onClick={() => setLogsOpen(true)}
-                  >
-                    <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M8 21h8" />
-                      <path d="M12 17v4" />
-                      <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" />
-                      <path d="M7 6H4v1a3 3 0 0 0 3 3" />
-                      <path d="M17 6h3v1a3 3 0 0 1-3 3" />
-                    </svg>
-                    <span>Game Logs</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-utility btn-utility-icon"
-                    onClick={openSkinLab}
-                    aria-label="Open Skin Lab"
-                    title="Skin Lab"
-                  >
-                    <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
-                      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
-                      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
-                      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
-                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
-                    </svg>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-utility btn-utility-icon"
-                    onClick={() => setSettingsOpen(true)}
-                    aria-label="Open settings"
-                    title="Settings"
-                  >
-                    <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="play-panel">
-              <div className="panel-header">
-                <div className="panel-brand">
-                  <span className="panel-title">
-                    Chess Ma<FaintedXX className="fainted-xx fainted-xx-sm" />
-                  </span>
-                </div>
-
-                <div className="header-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => setSettingsOpen(true)}
-                    aria-label="Open settings"
-                    title="Settings"
-                  >
-                    <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              {/* Only show big status banner when Check or Game Over (saves tons of space during normal play!) */}
-              {(status.isGameOver || status.inCheck) && (
-                <div
-                  className={[
-                    'status-card',
-                    status.isGameOver
-                      ? status.isDraw
-                        ? 'status-draw'
-                        : 'status-win'
-                      : 'status-check',
-                  ].join(' ')}
-                >
-                  <div className="status-piece">
-                    <ChessPiece
-                      type="k"
-                      color={status.winner ?? status.turn}
-                      className="status-king-svg"
-                    />
-                  </div>
-                  <div className="status-text">
-                    <div className="status-headline">{status.headline}</div>
-                    <div className="status-subline">
-                      {status.isGameOver ? status.subline : 'Check!'}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Dramatic Solid 3D Move Grade Banner (hidden on quiet default moves!) */}
-              {prefs.moveGuidance &&
-                (latestEval && latestEval.grade !== 'default' ? (
+              <div className="solo-hud-center">
+                {status.isGameOver || status.inCheck ? (
                   <div
-                    key={`grade-card-${lastMove?.animSeq}-${latestEval.grade}`}
-                    className="grade-banner"
+                    className={`solo-grade-pill${status.inCheck && !status.isGameOver ? ' is-check' : ''}`}
                     style={{
-                      backgroundColor: latestEval.color,
-                      color: latestEval.textColor,
-                      boxShadow: `0 4px 0 ${latestEval.lipColor}, 0 10px 18px rgba(24, 38, 22, 0.14)`,
+                      backgroundColor: status.isGameOver ? themeFx.excBg : themeFx.checkBg,
+                      color: status.isGameOver ? themeFx.excText : themeFx.checkText,
                     }}
                   >
-                    {latestEval.badge && (
-                      <span className="grade-banner-icon">{latestEval.badge}</span>
-                    )}
-                    <div className="grade-banner-text">
-                      <span className="grade-banner-label">{latestEval.label}</span>
-                      <span className="grade-banner-reason">{latestEval.reason}</span>
+                    <span className="solo-grade-label">{status.isGameOver ? status.headline : 'Check!'}</span>
+                  </div>
+                ) : (
+                  prefs.moveGuidance &&
+                  latestEval &&
+                  latestEval.grade !== 'default' && (
+                    <div
+                      key={`grade-pill-${lastMove?.animSeq}-${latestEval.grade}`}
+                      className="solo-grade-pill"
+                      style={{
+                        backgroundColor: getThemedGradeColors(latestEval.grade).bg,
+                        color: getThemedGradeColors(latestEval.grade).text,
+                      }}
+                    >
+                      {latestEval.badge && <span className="solo-grade-badge">{latestEval.badge}</span>}
+                      <span className="solo-grade-label">{latestEval.label}</span>
                     </div>
-                  </div>
-                ) : (
-                  <div className="grade-placeholder">
-                    {moveHistory.length === 0 ? 'Make your first move!' : 'Keep playing!'}
-                  </div>
-                ))}
-
-              {/* Move list */}
-              <div className="moves-card" aria-label="Move history">
-                {moveRows.length === 0 ? (
-                  <div className="moves-empty">Moves appear here</div>
-                ) : (
-                  <div className="moves-list">
-                    {moveRows.map((row, rowIdx) => {
-                      const isLastWhite = rowIdx === moveRows.length - 1 && !row.black;
-                      const isLastBlack = rowIdx === moveRows.length - 1 && Boolean(row.black);
-                    return (
-                        <div className="move-row" key={row.num}>
-                          <span className="move-num">{row.num}.</span>
-                          <span className={`move-san${isLastWhite ? ' move-latest' : ''}`}>
-                            <span>{row.white}</span>
-                            {prefs.moveGuidance &&
-                              row.whiteEval?.badge &&
-                              row.whiteEval.grade !== 'default' && (
-                                <span
-                                  className="move-grade-pip"
-                                  style={{
-                                    backgroundColor: row.whiteEval.color,
-                                    color: row.whiteEval.textColor,
-                                  }}
-                                >
-                                  {row.whiteEval.badge}
-                                </span>
-                              )}
-                          </span>
-                          <span className={`move-san${isLastBlack ? ' move-latest' : ''}`}>
-                            {row.black && <span>{row.black}</span>}
-                            {prefs.moveGuidance &&
-                              row.black &&
-                              row.blackEval?.badge &&
-                              row.blackEval.grade !== 'default' && (
-                                <span
-                                  className="move-grade-pip"
-                                  style={{
-                                    backgroundColor: row.blackEval.color,
-                                    color: row.blackEval.textColor,
-                                  }}
-                                >
-                                  {row.blackEval.badge}
-                                </span>
-                              )}
-                          </span>
-                        </div>
-                      );
-                    })}
-                    <div ref={movesEndRef} />
-                  </div>
+                  )
                 )}
               </div>
 
-              {/* Actions */}
+              <div className="solo-hud-right">
+                <div className="moves-popover-anchor">
+                  <button
+                    type="button"
+                    className={`icon-btn solo-moves-btn${movesOpen ? ' btn-guidance-active' : ''}`}
+                    onClick={() => setMovesOpen((o) => !o)}
+                    aria-expanded={movesOpen}
+                    aria-label="Toggle move list"
+                    title="Moves"
+                  >
+                    <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="8" y1="6" x2="21" y2="6" />
+                      <line x1="8" y1="12" x2="21" y2="12" />
+                      <line x1="8" y1="18" x2="21" y2="18" />
+                      <line x1="3" y1="6" x2="3.01" y2="6" />
+                      <line x1="3" y1="12" x2="3.01" y2="12" />
+                      <line x1="3" y1="18" x2="3.01" y2="18" />
+                    </svg>
+                    {moveRows.length > 0 && <span className="solo-moves-count">{moveRows.length}</span>}
+                  </button>
+
+                  {movesOpen && (
+                    <div className="solo-moves-popover" aria-label="Move history">
+                      {moveRows.length === 0 ? (
+                        <div className="moves-empty">No moves yet</div>
+                      ) : (
+                        <div className="moves-list">
+                          {moveRows.map((row, rowIdx) => {
+                            const isLastWhite = rowIdx === moveRows.length - 1 && !row.black;
+                            const isLastBlack = rowIdx === moveRows.length - 1 && Boolean(row.black);
+                            return (
+                              <div className="move-row" key={row.num}>
+                                <span className="move-num">{row.num}.</span>
+                                <span className={`move-san${isLastWhite ? ' move-latest' : ''}`}>
+                                  <span>{row.white}</span>
+                                  {prefs.moveGuidance &&
+                                    row.whiteEval?.badge &&
+                                    row.whiteEval.grade !== 'default' && (
+                                      <span
+                                        className="move-grade-pip"
+                                        style={{
+                                          backgroundColor: getThemedGradeColors(row.whiteEval.grade).bg,
+                                          color: getThemedGradeColors(row.whiteEval.grade).text,
+                                        }}
+                                      >
+                                        {row.whiteEval.badge}
+                                      </span>
+                                    )}
+                                </span>
+                                <span className={`move-san${isLastBlack ? ' move-latest' : ''}`}>
+                                  {row.black && <span>{row.black}</span>}
+                                  {prefs.moveGuidance &&
+                                    row.black &&
+                                    row.blackEval?.badge &&
+                                    row.blackEval.grade !== 'default' && (
+                                      <span
+                                        className="move-grade-pip"
+                                        style={{
+                                          backgroundColor: getThemedGradeColors(row.blackEval.grade).bg,
+                                          color: getThemedGradeColors(row.blackEval.grade).text,
+                                        }}
+                                      >
+                                        {row.blackEval.badge}
+                                      </span>
+                                    )}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          <div ref={movesEndRef} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Open settings"
+                  title="Settings"
+                >
+                  <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              </div>
+            </header>
+
+            {/* Full-Viewport Centered Dominant Orthographic 3D Board */}
+            <section className="solo-board-hero" aria-label="Chess board">
+              <Ortho3DBoard
+                pieces={orthoPieces}
+                themeId={activeThemeId}
+                pieceSetId={activePieceSetId}
+                flipped={flipped}
+                cameraAngle={cameraAngle}
+                selectedSquare={orthoSelectedSq}
+                legalTargets={orthoLegalTargets}
+                lastFrom={lastMove?.from ?? null}
+                lastTo={lastMove?.to ?? null}
+                checkedSquare={status.checkedSquare}
+                checkmateSquare={status.isCheckmate ? status.checkedSquare : null}
+                showPaths={prefs.showPaths}
+                hintMoves={guidanceOn && gameMode === 'solo' && prefs.showPaths ? hintMoves : []}
+                anim={
+                  lastMove && lastMove.shouldAnimate
+                    ? {
+                        from: lastMove.from,
+                        to: lastMove.to,
+                        seq: lastMove.animSeq,
+                        isCapture: lastMove.isCapture,
+                        wasDragged: lastMoveWasDragRef.current,
+                      }
+                    : undefined
+                }
+                canDragPiece={canOrthoDrag}
+                onSquareClick={handleOrthoSquareClick}
+                onPieceDrop={handleOrthoPieceDrop}
+              />
+            </section>
+
+            {/* Compact Floating Bottom Action Dock */}
+            <footer className="solo-hud-bottom">
               {status.isGameOver ? (
-                <div className="actions-stack">
-                  <button type="button" className="btn-play btn-play-compact" onClick={handleNewGame}>
+                <div className="solo-dock-pill">
+                  <button type="button" className="btn-play btn-dock-primary" onClick={handleNewGame}>
                     Play Again
                   </button>
-                  <div className="actions-row">
-                    <button
-                      type="button"
-                      className="btn-icon-action"
-                      onClick={handleUndo}
-                      disabled={moveHistory.length === 0}
-                      aria-label="Undo last move"
-                      title="Undo"
-                    >
-                      {undoIcon}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-icon-action"
-                      onClick={handleFlip}
-                      aria-label="Flip board"
-                      title="Flip board"
-                    >
-                      {flipIcon}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary btn-quit"
-                      onClick={returnToMenu}
-                    >
-                      Menu
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="actions-row">
                   <button
                     type="button"
                     className="btn-icon-action"
@@ -1490,6 +1386,41 @@ export default function App() {
                   >
                     {flipIcon}
                   </button>
+                  <button type="button" className="btn-secondary btn-dock-text" onClick={returnToMenu}>
+                    Menu
+                  </button>
+                </div>
+              ) : (
+                <div className="solo-dock-pill">
+                  <button
+                    type="button"
+                    className="btn-icon-action"
+                    onClick={handleUndo}
+                    disabled={moveHistory.length === 0}
+                    aria-label="Undo last move"
+                    title="Undo"
+                  >
+                    {undoIcon}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-icon-action"
+                    onClick={handleFlip}
+                    aria-label="Flip board"
+                    title="Flip board"
+                  >
+                    {flipIcon}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-icon-action btn-angle-toggle${cameraAngle === 'front' ? ' btn-guidance-active' : ''}`}
+                    onClick={() => setCameraAngle((a) => (a === 'iso' ? 'front' : 'iso'))}
+                    aria-pressed={cameraAngle === 'front'}
+                    aria-label={cameraAngle === 'front' ? 'Switch to isometric view' : 'Switch to classic opposite view'}
+                    title={cameraAngle === 'front' ? 'Isometric 3D View' : 'Classic Straight View'}
+                  >
+                    <span className="angle-chip-text">{cameraAngle === 'front' ? '180' : 'ISO'}</span>
+                  </button>
                   {gameMode === 'solo' && (
                     <button
                       type="button"
@@ -1502,8 +1433,9 @@ export default function App() {
                       {guidanceIcon}
                     </button>
                   )}
+                  <span className="solo-dock-sep" aria-hidden="true" />
                   <ActionButton
-                    className="btn-secondary btn-reset"
+                    className="btn-secondary btn-dock-text"
                     title="New game"
                     confirm={{
                       title: 'Start fresh?',
@@ -1516,7 +1448,7 @@ export default function App() {
                     New
                   </ActionButton>
                   <ActionButton
-                    className="btn-secondary btn-resign-solid"
+                    className="btn-secondary btn-dock-text btn-dock-resign"
                     title="Resign"
                     confirm={{
                       title: 'Resign now?',
@@ -1530,9 +1462,128 @@ export default function App() {
                   </ActionButton>
                 </div>
               )}
+            </footer>
+          </div>
+        ) : (
+        <>
+        {/* Main Menu Centered 3D Board (strictly isometric, non-zoomable!) */}
+        <section className="board-column" aria-label="Chess board">
+          <Ortho3DBoard
+            pieces={orthoPieces}
+            themeId={activeThemeId}
+            pieceSetId={activePieceSetId}
+            flipped={false}
+            cameraAngle="iso"
+            allowZoom={false}
+            selectedSquare={null}
+            legalTargets={[]}
+            lastFrom={null}
+            lastTo={null}
+            checkedSquare={null}
+            checkmateSquare={null}
+            showPaths={false}
+            hintMoves={[]}
+            onSquareClick={handleInteractBeforePlay}
+          />
+        </section>
+
+        {/* Main Menu Side Controls */}
+        <aside className="side-column">
+          <div className="start-panel">
+            <div className="brand-block">
+              <div className="brand-badge">
+                <img
+                  src="/logo_chessmaxx.svg"
+                  alt="Chess Maxx logo"
+                  className="brand-logo-inner"
+                />
+              </div>
+              <h1 className="brand-title">
+                Chess Ma<FaintedXX className="fainted-xx fainted-xx-lg" />
+              </h1>
             </div>
-          )}
+
+            <div className="mode-buttons">
+              <button
+                type="button"
+                className={`btn-play btn-with-icon${nudgePlay ? ' btn-nudge' : ''}`}
+                onClick={() => setPlayModalOpen(true)}
+                onAnimationEnd={() => setNudgePlay(false)}
+              >
+                <svg viewBox="0 0 24 24" className="mode-btn-svg" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4.8v14.4c0 1.2 1.3 1.9 2.3 1.3l11.2-7.2c.9-.6.9-2 0-2.6L9.3 3.5C8.3 2.9 7 3.6 7 4.8z" />
+                </svg>
+                <span>Play</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-brawl btn-with-icon"
+                onClick={handleOpenBrawl}
+              >
+                <svg viewBox="0 0 24 24" className="mode-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />
+                  <line x1="13" y1="19" x2="19" y2="13" />
+                  <line x1="16" y1="16" x2="20" y2="20" />
+                  <line x1="19" y1="21" x2="21" y2="19" />
+                  <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />
+                  <line x1="5" y1="14" x2="9" y2="18" />
+                  <line x1="7" y1="17" x2="4" y2="20" />
+                  <line x1="3" y1="19" x2="5" y2="21" />
+                </svg>
+                <span>Brawl</span>
+              </button>
+
+              <div className="menu-utility-row">
+                <button
+                  type="button"
+                  className="btn-utility"
+                  onClick={() => setLogsOpen(true)}
+                >
+                  <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 21h8" />
+                    <path d="M12 17v4" />
+                    <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" />
+                    <path d="M7 6H4v1a3 3 0 0 0 3 3" />
+                    <path d="M17 6h3v1a3 3 0 0 1-3 3" />
+                  </svg>
+                  <span>Game Logs</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-utility btn-utility-icon"
+                  onClick={openSkinLab}
+                  aria-label="Open Skin Lab"
+                  title="Skin Lab"
+                >
+                  <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-utility btn-utility-icon"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Open settings"
+                  title="Settings"
+                >
+                  <svg viewBox="0 0 24 24" className="utility-svg" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </aside>
+        </>
+        )}
       </div>
       )}
 

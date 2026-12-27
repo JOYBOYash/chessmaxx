@@ -4,6 +4,7 @@ import type { PieceSetId, ThemeId } from '../config/skins';
 import type { HintMoveOption } from '../utils/moveEvaluator';
 import {
   OrthoBoardEngine,
+  type CameraAngleMode,
   type OrthoBoardPiece,
   type OrthoMoveAnim,
 } from '../three/OrthoBoardEngine';
@@ -13,6 +14,7 @@ interface Ortho3DBoardProps {
   themeId: ThemeId;
   pieceSetId: PieceSetId;
   flipped: boolean;
+  cameraAngle?: CameraAngleMode;
   selectedSquare: Square | null;
   legalTargets: Array<{ sq: Square; isCapture: boolean }>;
   lastFrom: Square | null;
@@ -23,20 +25,24 @@ interface Ortho3DBoardProps {
   hintMoves?: HintMoveOption[];
   anim?: OrthoMoveAnim;
   interactive?: boolean;
+  allowZoom?: boolean;
   className?: string;
+  canDragPiece?: (sq: Square) => boolean;
   onSquareClick: (sq: Square) => void;
+  onPieceDrop?: (from: Square, to: Square) => boolean;
 }
 
 /**
- * Fixed Isometric Orthographic 3D Diorama Board.
- * Non-rotatable camera locked to the signature tactics angle, smoothly flipping
- * 180 degrees whenever the active player perspective switches.
+ * Fixed Orthographic 3D Diorama Board.
+ * Supports smooth drag-and-drop + click-to-move, locked ISO / FRONT camera presets
+ * (zero manual orbit dragging), and crisp 180° perspective flip per player turn.
  */
 export const Ortho3DBoard: React.FC<Ortho3DBoardProps> = ({
   pieces,
   themeId,
   pieceSetId,
   flipped,
+  cameraAngle = 'iso',
   selectedSquare,
   legalTargets,
   lastFrom,
@@ -46,19 +52,28 @@ export const Ortho3DBoard: React.FC<Ortho3DBoardProps> = ({
   showPaths,
   hintMoves = [],
   anim,
+  allowZoom = true,
   className,
+  canDragPiece,
   onSquareClick,
+  onPieceDrop,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<OrthoBoardEngine | null>(null);
   const clickRef = useRef(onSquareClick);
+  const dropRef = useRef(onPieceDrop);
+  const canDragRef = useRef(canDragPiece);
   clickRef.current = onSquareClick;
+  dropRef.current = onPieceDrop;
+  canDragRef.current = canDragPiece;
 
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
     const engine = new OrthoBoardEngine(el, themeId, pieceSetId, {
       onSquareClick: (sq) => clickRef.current(sq),
+      canDragPiece: (sq) => (canDragRef.current ? canDragRef.current(sq) : false),
+      onPieceDrop: (from, to) => (dropRef.current ? dropRef.current(from, to) : false),
     });
     engineRef.current = engine;
     return () => {
@@ -80,6 +95,14 @@ export const Ortho3DBoard: React.FC<Ortho3DBoardProps> = ({
   useEffect(() => {
     engineRef.current?.setFlipped(flipped);
   }, [flipped]);
+
+  useEffect(() => {
+    engineRef.current?.setAllowZoom(allowZoom);
+  }, [allowZoom]);
+
+  useEffect(() => {
+    engineRef.current?.setCameraAngle(cameraAngle);
+  }, [cameraAngle]);
 
   useEffect(() => {
     engineRef.current?.syncBoard(pieces, anim);
@@ -106,7 +129,7 @@ export const Ortho3DBoard: React.FC<Ortho3DBoardProps> = ({
       <div
         ref={mountRef}
         className="ortho3d-canvas"
-        aria-label="Fixed Isometric 3D Chess Board"
+        aria-label="Orthographic 3D Chess Board"
       />
     </div>
   );
