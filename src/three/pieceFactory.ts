@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Color, PieceSymbol } from 'chess.js';
 
-export type ArenaSkin = 'studio' | 'anime' | 'cartoon';
+export type ArenaSkin = 'studio' | 'anime' | 'cartoon' | 'manga';
 
 export interface ArenaSkinPalette {
   whiteBody: THREE.Material;
@@ -9,6 +9,7 @@ export interface ArenaSkinPalette {
   whiteTrim: THREE.Material;
   blackTrim: THREE.Material;
   outline?: THREE.Material;
+  blackOutline?: THREE.Material;
   eyeSclera: THREE.Material;
   eyePupil: THREE.Material;
   browMat: THREE.Material;
@@ -32,8 +33,48 @@ export function createSkinMaterials(
   let whiteTrim: THREE.Material;
   let blackTrim: THREE.Material;
   let outline: THREE.Material | undefined;
+  let blackOutline: THREE.Material | undefined;
 
-  if (skin === 'anime') {
+  if (skin === 'manga') {
+    // High-contrast pure B&W Manga ink cel-shading (@TheRook77 inspired!)
+    whiteBody = track(
+      new THREE.MeshToonMaterial({
+        color: '#ffffff',
+        gradientMap: toonGradient,
+      }),
+    );
+    blackBody = track(
+      new THREE.MeshToonMaterial({
+        color: '#22262e',
+        gradientMap: toonGradient,
+      }),
+    );
+    whiteTrim = track(
+      new THREE.MeshToonMaterial({
+        color: '#181a20',
+        gradientMap: toonGradient,
+      }),
+    );
+    blackTrim = track(
+      new THREE.MeshToonMaterial({
+        color: '#e5e9f0',
+        gradientMap: toonGradient,
+      }),
+    );
+    outline = track(
+      new THREE.MeshBasicMaterial({
+        color: '#06070a',
+        side: THREE.BackSide,
+      }),
+    );
+    // Crisp silver-white halo contour on Black pieces so they pop even on black squares!
+    blackOutline = track(
+      new THREE.MeshBasicMaterial({
+        color: '#e8edf5',
+        side: THREE.BackSide,
+      }),
+    );
+  } else if (skin === 'anime') {
     whiteBody = track(
       new THREE.MeshToonMaterial({
         color: '#f5fbff',
@@ -71,11 +112,11 @@ export function createSkinMaterials(
   } else if (skin === 'cartoon') {
     whiteBody = track(
       new THREE.MeshPhysicalMaterial({
-        color: '#fff8ea',
-        roughness: 0.16,
-        metalness: 0.02,
-        clearcoat: 1,
-        clearcoatRoughness: 0.07,
+        color: '#efe2c8',
+        roughness: 0.18,
+        metalness: 0.03,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.08,
       }),
     );
     blackBody = track(
@@ -167,6 +208,7 @@ export function createSkinMaterials(
     whiteTrim,
     blackTrim,
     outline,
+    blackOutline,
     eyeSclera,
     eyePupil,
     browMat,
@@ -258,7 +300,7 @@ export function buildPiece3D(
   const body = isW ? pal.whiteBody : pal.blackBody;
   const trim = isW ? pal.whiteTrim : pal.blackTrim;
   const felt = isW ? pal.feltWhite : pal.feltBlack;
-  const out = pal.outline;
+  const out = isW ? pal.outline : (pal.blackOutline ?? pal.outline);
 
   // Felt underside base pad
   const feltPad = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.025, 28), felt);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import { ChessBoard, type LastMoveInfo } from './components/ChessBoard';
+import { Ortho3DBoard } from './components/Ortho3DBoard';
+import type { OrthoBoardPiece } from './three/OrthoBoardEngine';
 import { ChessPiece } from './components/ChessPiece';
 import { FallenPile } from './components/FallenPile';
 import {
@@ -16,7 +18,6 @@ import { SkinLabModal, type SkinLabTab } from './components/SkinLabModal';
 import { GameLogsModal } from './components/GameLogsModal';
 import { BrawlView } from './components/BrawlView';
 import { PlayModeModal } from './components/PlayModeModal';
-import { Arena3DView } from './components/Arena3DView';
 import { BootScreen } from './components/BootScreen';
 import { RouteTransition } from './components/RouteTransition';
 import { useConfirm } from './context/ConfirmContext';
@@ -129,9 +130,7 @@ export default function App() {
   const { route, setRoute, pushRoute } = useAppRoute();
   const hasStarted = route === '/solo';
   const inBrawl = route === '/brawl';
-  const inArena = route === '/arena';
   const [brawlPlaying, setBrawlPlaying] = useState(false);
-  const [arenaPlaying, setArenaPlaying] = useState(false);
   const allowReloadRef = useRef(false);
   const [bootDone, setBootDone] = useState(false);
   const [routeTrans, setRouteTrans] = useState<{
@@ -148,6 +147,7 @@ export default function App() {
   const routeTransSeqRef = useRef(0);
   const [gameMode, setGameMode] = useState<GameMode>('solo');
   const [flipped, setFlipped] = useState(false);
+  const [orthoSelectedSq, setOrthoSelectedSq] = useState<Square | null>(null);
   const [lastMove, setLastMove] = useState<LastMoveInfo | null>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   const [moveEvals, setMoveEvals] = useState<MoveEvaluation[]>([]);
@@ -199,7 +199,7 @@ export default function App() {
       playClickSound();
     };
     document.addEventListener('click', onDocClick, true);
-    return () => document.removeEventListener('click', onDocClick, true);
+  return () => document.removeEventListener('click', onDocClick, true);
   }, []);
 
   // Initialize free open-source Stockfish WASM worker (falls back cleanly if unavailable)
@@ -212,7 +212,7 @@ export default function App() {
       }
     }, 500);
     const stopCheck = window.setTimeout(() => window.clearInterval(check), 12000);
-    return () => {
+  return () => {
       window.clearInterval(check);
       window.clearTimeout(stopCheck);
     };
@@ -328,8 +328,7 @@ export default function App() {
   const captured = computeCaptured(chessRef.current);
   const isInActiveGame =
     (hasStarted && !status.isGameOver && activeEnd === null) ||
-    (inBrawl && brawlPlaying && activeEnd === null) ||
-    (inArena && arenaPlaying);
+    (inBrawl && brawlPlaying && activeEnd === null);
 
   // Guard against accidental reloads while in a game:
   // - F5 / Ctrl+R / Cmd+R opens the custom Chess Maxx confirmation popup
@@ -364,7 +363,7 @@ export default function App() {
 
     window.addEventListener('beforeunload', onBeforeUnload);
     window.addEventListener('keydown', onKeyDown, true);
-    return () => {
+  return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('keydown', onKeyDown, true);
     };
@@ -406,7 +405,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    return () => {
+  return () => {
       clearEndTimers();
       if (fxClearTimerRef.current) window.clearTimeout(fxClearTimerRef.current);
       if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
@@ -453,7 +452,7 @@ export default function App() {
       navigateWithTransition(next, { fromPop: true });
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+  return () => window.removeEventListener('popstate', onPopState);
   }, [navigateWithTransition]);
 
   const resetBoardState = useCallback(() => {
@@ -462,6 +461,7 @@ export default function App() {
     animSeqRef.current = 0;
     loggedGameRef.current = false;
     setLastMove(null);
+    setOrthoSelectedSq(null);
     setMoveHistory([]);
     setMoveEvals([]);
     setHintMoves([]);
@@ -561,12 +561,6 @@ export default function App() {
     navigateWithTransition('/brawl');
   };
 
-  const handleOpenArena = () => {
-    playStartSound();
-    setPlayModalOpen(false);
-    navigateWithTransition('/arena');
-  };
-
   const handleNewGame = () => {
     playStartSound();
     resetBoardState();
@@ -613,6 +607,7 @@ export default function App() {
   const handleUndo = () => {
     const undone = chessRef.current.undo();
     if (!undone) return;
+    setOrthoSelectedSq(null);
     clearEndTimers();
     setActiveEnd(null);
     setEndClosing(false);
@@ -880,7 +875,7 @@ export default function App() {
       }
     });
 
-    return () => {
+  return () => {
       cancelled = true;
     };
   }, [guidanceOn, gameMode, hasStarted, status.isGameOver, currentFen, engineReady]);
@@ -942,6 +937,62 @@ export default function App() {
   );
 
   const handleBootDone = useCallback(() => setBootDone(true), []);
+
+  const orthoPieces = useMemo<OrthoBoardPiece[]>(() => {
+    const out: OrthoBoardPiece[] = [];
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const cell = board[r][f];
+        if (!cell) continue;
+        out.push({ square: cell.square, type: cell.type, color: cell.color });
+      }
+    }
+    return out;
+  }, [board]);
+
+  const orthoLegalTargets = useMemo(() => {
+    if (!isBoardInteractive || !orthoSelectedSq) return [];
+    return getLegalMoves(orthoSelectedSq).map((m) => ({
+      sq: m.to,
+      isCapture: Boolean(m.captured || m.flags.includes('e')),
+    }));
+  }, [isBoardInteractive, orthoSelectedSq, getLegalMoves, moveHistory.length]);
+
+  const handleOrthoSquareClick = useCallback(
+    (sq: Square) => {
+      if (!hasStarted) {
+        handleInteractBeforePlay();
+        return;
+      }
+      if (!isBoardInteractive) return;
+      if (orthoSelectedSq && orthoSelectedSq !== sq) {
+        const legal = getLegalMoves(orthoSelectedSq);
+        const match = legal.find((m) => m.to === sq);
+        if (match) {
+          const ok = handleMove(
+            orthoSelectedSq,
+            sq,
+            match.flags.includes('p') ? 'q' : undefined,
+            false,
+          );
+          if (ok) {
+            setOrthoSelectedSq(null);
+            return;
+          }
+        }
+      }
+      const p = chessRef.current.get(sq);
+      if (p && p.color === status.turn) {
+        setOrthoSelectedSq((prev) => (prev === sq ? null : sq));
+      } else {
+        setOrthoSelectedSq(null);
+      }
+    },
+    [hasStarted, isBoardInteractive, orthoSelectedSq, getLegalMoves, handleMove, status.turn, handleInteractBeforePlay],
+  );
+
+  // Keep unused ChessBoard import satisfied without altering Solo logic
+  void ChessBoard;
 
   return (
     <PieceSetProvider value={activePieceSetId}>
@@ -1018,11 +1069,10 @@ export default function App() {
         onCancel={handleCancelSkinLab}
       />
 
-      {/* Play Mode popup (Solo / 3D Arena / Vs Player) */}
+      {/* Play Mode popup (Solo / Vs Player) */}
       <PlayModeModal
         open={playModalOpen}
         onSelectSolo={handlePlaySolo}
-        onSelectArena={handleOpenArena}
         onClose={() => setPlayModalOpen(false)}
       />
 
@@ -1044,14 +1094,10 @@ export default function App() {
         onClose={() => setLogsOpen(false)}
       />
 
-      {inArena ? (
-        <Arena3DView
-          onOpenSettings={() => setSettingsOpen(true)}
-          onExitToMenu={returnToMenu}
-          onPlayingChange={setArenaPlaying}
-        />
-      ) : inBrawl ? (
+      {inBrawl ? (
         <BrawlView
+          themeId={activeThemeId}
+          pieceSetId={activePieceSetId}
           showPaths={prefs.showPaths}
           onOpenSettings={() => setSettingsOpen(true)}
           onExitToMenu={returnToMenu}
@@ -1134,21 +1180,30 @@ export default function App() {
             </div>
           )}
 
-          <ChessBoard
-            board={board}
-            turn={status.turn}
-            isInteractive={isBoardInteractive}
+          <Ortho3DBoard
+            pieces={orthoPieces}
+            themeId={activeThemeId}
+            pieceSetId={activePieceSetId}
             flipped={flipped}
-            lastMove={lastMove}
-            hintMoves={guidanceOn && gameMode === 'solo' && prefs.showPaths ? hintMoves : []}
+            selectedSquare={orthoSelectedSq}
+            legalTargets={orthoLegalTargets}
+            lastFrom={lastMove?.from ?? null}
+            lastTo={lastMove?.to ?? null}
             checkedSquare={status.checkedSquare}
             checkmateSquare={status.isCheckmate ? status.checkedSquare : null}
-            specialEffects={prefs.specialEffects}
-            moveGuidance={prefs.moveGuidance}
             showPaths={prefs.showPaths}
-            getLegalMoves={getLegalMoves}
-            onMove={handleMove}
-            onInteractBeforePlay={handleInteractBeforePlay}
+            hintMoves={guidanceOn && gameMode === 'solo' && prefs.showPaths ? hintMoves : []}
+            anim={
+              lastMove && lastMove.shouldAnimate
+                ? {
+                    from: lastMove.from,
+                    to: lastMove.to,
+                    seq: lastMove.animSeq,
+                    isCapture: lastMove.isCapture,
+                  }
+                : undefined
+            }
+            onSquareClick={handleOrthoSquareClick}
           />
         </section>
 
@@ -1335,7 +1390,7 @@ export default function App() {
                     {moveRows.map((row, rowIdx) => {
                       const isLastWhite = rowIdx === moveRows.length - 1 && !row.black;
                       const isLastBlack = rowIdx === moveRows.length - 1 && Boolean(row.black);
-                      return (
+                    return (
                         <div className="move-row" key={row.num}>
                           <span className="move-num">{row.num}.</span>
                           <span className={`move-san${isLastWhite ? ' move-latest' : ''}`}>
@@ -1482,7 +1537,7 @@ export default function App() {
       )}
 
       {/* Dramatic Slanted Bottom-Right Streak Banner (main menu only) */}
-      {!hasStarted && !inBrawl && !inArena && (
+      {!hasStarted && !inBrawl && (
         <CornerStreakBadge
           streaks={streaks}
           ready={bootDone && !routeTrans.active}

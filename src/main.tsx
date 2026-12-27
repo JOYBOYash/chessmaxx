@@ -6,6 +6,7 @@ import { applyActiveSeasonTheme } from './config/seasons';
 import { applyThemeId, loadSkinSelection } from './config/skins';
 import './styles/theme.css';
 import './styles.css';
+import './styles/neo-arcade.css';
 
 applyActiveSeasonTheme();
 applyThemeId(loadSkinSelection().themeId);

@@ -184,6 +184,15 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const displayFiles = flipped ? [...FILES].reverse() : FILES;
 
   const getSquareFromPoint = (clientX: number, clientY: number): Square | null => {
+    // Use DOM hit-testing so drag-and-drop stays 100% accurate under 3D perspective tilt!
+    if (typeof document !== 'undefined' && document.elementsFromPoint) {
+      const els = document.elementsFromPoint(clientX, clientY);
+      for (const node of els) {
+        if (node instanceof HTMLElement && node.dataset.square) {
+          return node.dataset.square as Square;
+        }
+      }
+    }
     const el = boardRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();

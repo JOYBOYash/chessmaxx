@@ -1,0 +1,432 @@
+/*
+ * Chess Maxx Orthographic Tabletop + Edge Fog Layer
+ * -------------------------------------------------
+ * Clean, calm, museum-grade top-down orthographic board centered inside rich
+ * theme-driven atmospheric edge fog (zero cheap perspective warp, zero heavy
+ * black comic boxes). Every token updates automatically across all 8 themes!
+ */
+
+/* ── Atmospheric Backdrop + Soft Edge Fog Framing the Centered Board ── */
+body {
+  position: relative;
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(circle at 2px 2px, var(--bg-pattern-dot) 1.25px, transparent 1.35px),
+    var(--bg-gradient);
+  background-size: 28px 28px, 100% 100%;
+  background-attachment: fixed;
+}
+
+/* Soft multi-layer atmospheric Edge Fog around viewport edges (fades toward lit center!) */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 72% at 44% 50%, var(--board-spotlight) 0%, transparent 58%),
+    radial-gradient(ellipse 92% 92% at 50% 50%, transparent 48%, var(--edge-fog) 100%);
+  box-shadow: inset 0 0 110px 32px var(--edge-fog);
+}
+
+/* Ensure interactive stage sits cleanly above the ambient fog layer */
+.app-viewport {
+  position: relative;
+  z-index: 5;
+}
+
+/* Subtle top-left version pill */
+.build-version-tag {
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(10, 14, 18, 0.28);
+  padding: 4px 10px;
+  border-radius: 999px;
+  opacity: 1;
+}
+
+/* Clean legible light title over the atmospheric backdrop */
+.brand-title,
+.panel-title {
+  color: #f8fafc;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.42);
+  letter-spacing: -0.02em;
+}
+
+.fainted-xx {
+  color: #f8fafc !important;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.42));
+}
+
+/* ── True Orthographic Top-Down Centered Board (zero trapezoid distortion!) ── */
+.board-column {
+  position: relative;
+  perspective: none;
+  padding: 0;
+}
+
+.board-shell {
+  position: relative;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--slab-top);
+  border: 1.5px solid var(--ink-border);
+  transform: none;
+  box-shadow:
+    0 8px 0 var(--slab-side-1),
+    0 12px 0 var(--slab-side-2),
+    0 28px 64px rgba(0, 0, 0, 0.52),
+    0 0 60px var(--slab-glow),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  transition: box-shadow 260ms var(--ease-smooth);
+}
+
+.board-shell.board-dragging {
+  transform: none;
+}
+
+/* Delicate outer architectural hairline corners framing the centered board */
+.board-shell::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 26px;
+  border: 1px solid var(--slab-blueprint);
+  clip-path: polygon(
+    0 0, 12% 0, 12% 10%, 0 10%,
+    0 90%, 12% 90%, 12% 100%, 0 100%,
+    100% 100%, 88% 100%, 88% 90%, 100% 90%,
+    100% 10%, 88% 10%, 88% 0, 100% 0
+  );
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+/* Crisp thin tactical perimeter rim line (like Battle 2: The Icelands crimson border!) */
+.board-grid {
+  border-radius: 10px;
+  border: 2.5px solid var(--slab-rim);
+  box-shadow:
+    0 0 16px var(--slab-glow),
+    inset 0 2px 6px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+  transform: none;
+}
+
+/* Soft beveled orthographic square lighting */
+.square-light {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.34) 0%, transparent 70%),
+    var(--sq-light);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08), inset 0 -2px 5px rgba(0, 0, 0, 0.07);
+}
+
+.square-dark {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.1) 0%, transparent 70%),
+    var(--sq-dark);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14), inset 0 -2px 5px rgba(0, 0, 0, 0.14);
+}
+
+.square-light.square-selected {
+  background: var(--sq-selected-light);
+}
+
+.square-dark.square-selected {
+  background: var(--sq-selected-dark);
+}
+
+.square-check {
+  background: var(--sq-check) !important;
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.28);
+}
+
+/* Clean grounded overhead drop shadows beneath pieces (no weird tilt!) */
+.piece-wrap {
+  transform: none;
+  filter: drop-shadow(0 5px 4px rgba(8, 12, 16, 0.34));
+}
+
+.square-draggable:hover .piece-wrap {
+  transform: translateY(-2px) scale(1.04);
+  filter: drop-shadow(0 9px 7px rgba(8, 12, 16, 0.42));
+}
+
+.square-selected .piece-wrap {
+  transform: translateY(-3px) scale(1.05);
+}
+
+/* ── Refined Elevated Studio Controls (clean lips, zero heavy cartoon boxes) ── */
+.brand-badge {
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 6px 0 var(--duo-green-lip),
+    0 16px 32px rgba(0, 0, 0, 0.34);
+  transform: none;
+  transition: transform 180ms var(--ease-smooth);
+}
+
+.brand-badge:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.btn-play,
+.btn-brawl,
+.btn-play-solid,
+.btn-danger-solid,
+.btn-clear-all-danger,
+.btn-resign-solid {
+  border: none;
+  letter-spacing: 0.03em;
+}
+
+.brawl-mode-badge {
+  border: none;
+  transform: none;
+}
+
+/* Subtle clean shadow depth on trays & cards over the fogged backdrop */
+.pile-tray {
+  box-shadow: 0 5px 0 var(--tray-white-lip), 0 14px 28px rgba(0, 0, 0, 0.3);
+}
+
+.pile-owner-black {
+  box-shadow: 0 5px 0 var(--tray-black-lip), 0 14px 28px rgba(0, 0, 0, 0.36);
+}
+
+.pile-turn-inactive {
+  opacity: 0.68;
+}
+
+.modal-card {
+  border: 1px solid var(--ink-border);
+  box-shadow:
+    0 7px 0 var(--lip-card),
+    0 28px 64px rgba(0, 0, 0, 0.52);
+}
+
+.skinlab-option-card.option-selected {
+  box-shadow: 0 4px 0 var(--duo-green), 0 10px 22px rgba(0, 0, 0, 0.22);
+}
+
+/* Compact 2-column grids for ALL 8 Universal Themes & ALL 6 Piece Sets in Skin Lab */
+.skinlab-picker-list[aria-label='Board themes'],
+.skinlab-picker-list[aria-label='Piece sets'] {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+.skinlab-picker-list[aria-label='Board themes'] .skinlab-option-card {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 11px 9px;
+}
+
+.skinlab-picker-list[aria-label='Board themes'] .mini-board-swatch {
+  width: 50px;
+  height: 50px;
+  border-radius: 11px;
+}
+
+.skinlab-picker-list[aria-label='Board themes'] .skinlab-option-name {
+  font-size: 12.5px;
+}
+
+.skinlab-picker-list[aria-label='Piece sets'] .skinlab-option-card-set {
+  padding: 9px 9px 10px;
+  gap: 7px;
+}
+
+.skinlab-picker-list[aria-label='Piece sets'] .mini-set-preview {
+  padding: 6px 4px;
+  gap: 2px;
+}
+
+.skinlab-picker-list[aria-label='Piece sets'] .mini-set-piece {
+  width: 36px;
+  height: 36px;
+}
+
+.skinlab-picker-list[aria-label='Piece sets'] .skinlab-option-name {
+  font-size: 12.5px;
+}
+
+/* High-contrast inverted text on monochrome Manga theme buttons & badges */
+[data-theme='manga'] .btn-play,
+[data-theme='manga'] .btn-play-solid,
+[data-theme='manga'] .play-mode-option.option-solo,
+[data-theme='manga'] .skinlab-option-pill,
+[data-theme='manga'] .boot-logo-badge,
+[data-theme='manga'] .brand-badge,
+[data-theme='manga-ink'] .btn-play,
+[data-theme='manga-ink'] .btn-play-solid,
+[data-theme='manga-ink'] .play-mode-option.option-solo,
+[data-theme='manga-ink'] .skinlab-option-pill,
+[data-theme='manga-ink'] .boot-logo-badge,
+[data-theme='manga-ink'] .brand-badge {
+  color: #08090c !important;
+}
+
+[data-theme='manga'] .brand-badge img,
+[data-theme='manga'] .boot-logo-badge img,
+[data-theme='manga-ink'] .brand-badge img,
+[data-theme='manga-ink'] .boot-logo-badge img {
+  filter: brightness(0.08);
+}
+
+[data-theme='manga'] .brawl-diff-btn.diff-normal.diff-active,
+[data-theme='manga'] .brawl-format-btn.format-active,
+[data-theme='manga-ink'] .brawl-diff-btn.diff-normal.diff-active,
+[data-theme='manga-ink'] .brawl-format-btn.format-active {
+  color: #08090c;
+}
+
+/* Boot & Route Transition carry the exact same atmospheric edge fog! */
+.boot-screen,
+.route-transition {
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(circle at 2px 2px, var(--bg-pattern-dot) 1.25px, transparent 1.35px),
+    var(--bg-gradient);
+  background-size: 28px 28px, 100% 100%;
+}
+
+.boot-screen::after,
+.route-transition::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 84% 84% at 50% 50%, transparent 45%, var(--edge-fog) 100%);
+  box-shadow: inset 0 0 110px 28px var(--edge-fog);
+}
+
+.boot-title,
+.rt-label,
+.boot-status-label {
+  color: #f8fafc;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Universal Orthographic 3D Board Container (Main Menu, Solo & Brawl!) ── */
+.ortho3d-shell,
+.brawl-ortho-wrap {
+  position: relative;
+  width: min(82vh, 58vw, 680px);
+  height: min(82vh, 58vw, 680px);
+  flex-shrink: 0;
+}
+
+.brawl-ortho-wrap .ortho3d-shell {
+  width: 100%;
+  height: 100%;
+}
+
+.ortho3d-canvas {
+  width: 100%;
+  height: 100%;
+  cursor: var(--cursor-pointer);
+  touch-action: none;
+}
+
+.ortho3d-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ortho3d-view-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 12;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.72);
+  color: #f8fafc;
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: var(--cursor-pointer);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.42);
+  transition: transform 90ms ease, filter 110ms ease;
+}
+
+.ortho3d-view-toggle:hover {
+  filter: brightness(1.18);
+  transform: translateY(-1px);
+}
+
+/* Dock Skin Lab cleanly over the right side with ZERO blur so the live 3D board stays crystal clear! */
+.modal-backdrop:has(.skinlab-card) {
+  background: rgba(8, 12, 18, 0.08);
+  backdrop-filter: none;
+  justify-content: flex-end;
+  padding-right: clamp(16px, 3vw, 40px);
+}
+
+@media (min-width: 981px) {
+  body:has(.skinlab-card) .app-viewport {
+    padding-right: clamp(460px, 41vw, 530px);
+    transition: padding-right 220ms var(--ease-smooth);
+  }
+
+  body:has(.skinlab-card) .ortho3d-shell {
+    width: min(74vh, 46vw, 580px);
+    height: min(74vh, 46vw, 580px);
+  }
+
+  body:has(.skinlab-card) .side-column {
+    display: none;
+  }
+}
+
+.skinlab-picker-list[aria-label='Board themes'] .skinlab-option-card {
+  justify-content: space-between;
+  min-height: 116px;
+}
+
+@media (max-width: 980px) {
+  .ortho3d-shell,
+  .brawl-ortho-wrap {
+    width: min(calc(100vw - 24px), 560px, 66dvh);
+    height: min(calc(100vw - 24px), 560px, 66dvh);
+  }
+
+  .modal-backdrop:has(.skinlab-card) {
+    justify-content: center;
+    padding-right: 20px;
+    background: rgba(8, 12, 18, 0.42);
+  }
+}
+
+@media (max-width: 600px) {
+  .ortho3d-shell,
+  .brawl-ortho-wrap {
+    width: min(calc(100vw - 16px), 440px, 58dvh);
+    height: min(calc(100vw - 16px), 440px, 58dvh);
+  }
+}
+
+@media (max-width: 600px) {
+  .board-shell {
+    padding: 8px;
+    border-radius: 16px;
+    box-shadow:
+      0 5px 0 var(--slab-side-1),
+      0 8px 0 var(--slab-side-2),
+      0 18px 36px rgba(0, 0, 0, 0.46),
+      0 0 34px var(--slab-glow);
+  }
+
+  .board-shell::before {
+    inset: -5px;
+  }
+}

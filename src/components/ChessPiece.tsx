@@ -2,8 +2,11 @@ import React, { useId } from 'react';
 import type { Color, PieceSymbol } from 'chess.js';
 import type { PieceSetId } from '../config/skins';
 import { usePieceSet } from '../context/PieceSetContext';
+import { AnimePiece } from './pieces/AnimePieces';
+import { CartoonPiece } from './pieces/CartoonPieces';
 import { DriftwoodPiece } from './pieces/DriftwoodPieces';
 import { HohohoPiece } from './pieces/HohohoPieces';
+import { MangaPiece } from './pieces/MangaPieces';
 
 interface ChessPieceProps {
   type: PieceSymbol;
@@ -16,6 +19,9 @@ interface ChessPieceProps {
 /**
  * Renders the active Chess Maxx piece set:
  * - classic: sleek satin 3D pieces (default)
+ * - anime: cel-shaded shonen tactical miniatures on glowing faction discs
+ * - manga: pure monochrome B&W ink-brush comic miniatures
+ * - cartoon: glossy toy-box miniatures with expressive googly eyes
  * - hohoho: festive sculpted Christmas pieces
  * - driftwood: coastal carved wood pieces with sea-glass accents
  */
@@ -29,6 +35,15 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
   const rawId = useId();
   const resolvedSet = pieceSet ?? activeSet;
 
+  if (resolvedSet === 'anime') {
+    return <AnimePiece type={type} color={color} className={className} />;
+  }
+  if (resolvedSet === 'manga') {
+    return <MangaPiece type={type} color={color} className={className} />;
+  }
+  if (resolvedSet === 'cartoon') {
+    return <CartoonPiece type={type} color={color} className={className} />;
+  }
   if (resolvedSet === 'hohoho') {
     return <HohohoPiece type={type} color={color} className={className} />;
   }

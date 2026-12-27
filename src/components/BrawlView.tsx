@@ -24,8 +24,11 @@ import {
   playMoveSound,
   playStartSound,
 } from '../sound';
+import type { PieceSetId, ThemeId } from '../config/skins';
+import type { OrthoBoardPiece } from '../three/OrthoBoardEngine';
 import { ActionButton } from './ActionButton';
 import { ChessPiece } from './ChessPiece';
+import { Ortho3DBoard } from './Ortho3DBoard';
 import { TrophyIcon } from './StatIcons';
 
 export interface BrawlRunEndInfo {
@@ -39,6 +42,8 @@ export interface BrawlRunEndInfo {
 }
 
 interface BrawlViewProps {
+  themeId: ThemeId;
+  pieceSetId: PieceSetId;
   showPaths: boolean;
   onOpenSettings: () => void;
   onExitToMenu: () => void;
@@ -94,6 +99,8 @@ const HeartIcon: React.FC<{ filled: boolean }> = ({ filled }) => (
 );
 
 export const BrawlView: React.FC<BrawlViewProps> = ({
+  themeId,
+  pieceSetId,
   showPaths,
   onOpenSettings,
   onExitToMenu,
@@ -278,6 +285,15 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   };
 
   const getSquareFromPoint = (clientX: number, clientY: number): Square | null => {
+    // Use DOM hit-testing so drag-and-drop stays 100% accurate under 3D perspective tilt!
+    if (typeof document !== 'undefined' && document.elementsFromPoint) {
+      const els = document.elementsFromPoint(clientX, clientY);
+      for (const node of els) {
+        if (node instanceof HTMLElement && node.dataset.square) {
+          return node.dataset.square as Square;
+        }
+      }
+    }
     const el = boardRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
@@ -453,138 +469,88 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   const currentBest = getBestScoreFor(records, state.format, state.difficulty, state.botLevel);
   const isTimerLow = timeLeft !== null && timeLeft <= 10;
 
+  const brawlPieces = useMemo<OrthoBoardPiece[]>(() => {
+    const out: OrthoBoardPiece[] = [
+      { square: state.playerSquare, type: state.champion, color: 'w' },
+    ];
+    for (const e of state.enemies) {
+      out.push({ square: e.square, type: e.type, color: 'b' });
+    }
+    return out;
+  }, [state.playerSquare, state.champion, state.enemies]);
+
+  const brawlLegalTargets = useMemo(() => {
+    if (phase !== 'playing' || state.phase !== 'player' || selectedSquare !== state.playerSquare) {
+      return [];
+    }
+    const eSet = new Set(state.enemies.map((e) => e.square));
+    return getPlayerLegalMoves(state).map((sq) => ({
+      sq,
+      isCapture: eSet.has(sq),
+    }));
+  }, [phase, state, selectedSquare]);
+
+  const handleOrthoBrawlClick = useCallback(
+    (sq: Square) => {
+      if (phase !== 'playing' || state.phase !== 'player') return;
+      if (sq === state.playerSquare) {
+        setSelectedSquare((prev) => (prev === sq ? null : sq));
+        return;
+      }
+      if (!performPlayerMove(sq)) {
+        setSelectedSquare(null);
+      }
+    },
+    [phase, state.phase, state.playerSquare, performPlayerMove],
+  );
+
+  // Silence unused refs/handlers kept harmlessly during transition
+  void boardRef;
+  void enemyMap;
+  void legalSet;
+  void showActivePaths;
+  void handleSquarePointerDown;
+  void floatPop;
+
   return (
     <div className="app-stage stage-playing brawl-stage">
-      {/* Brawl Chessboard */}
-      <section className="board-column" aria-label="Brawl board">
-        <div
-          className={`board-shell${boardShake ? ' stage-shake-soft' : ''}${dragState?.moved ? ' board-dragging' : ''}`}
-        >
-          <div ref={boardRef} className="board-grid" role="grid" aria-label="Brawl chess board">
-            {RANKS.map((rank, rowIdx) =>
-              FILES.map((file, colIdx) => {
-                const sq = `${file}${rank}` as Square;
-                const fileIdx = file.charCodeAt(0) - 97;
-                const isLight = (fileIdx + Number(rank)) % 2 === 0;
-                const isPlayer = state.playerSquare === sq;
-                const enemy = enemyMap.get(sq);
-                const isLegal = legalSet.has(sq);
-                const isSelected = phase === 'playing' && selectedSquare === sq && isPlayer;
-                const isDragHover = Boolean(
-                  dragState?.moved && dragState.hoverSquare === sq && isLegal,
-                );
-                const isLastMove =
-                  state.lastEnemyTo === sq ||
-                  state.lastEnemyFrom === sq ||
-                  state.lastPlayerFrom === sq;
-                const hasPop = floatPop?.square === sq;
-                const isDraggingPlayer = Boolean(isPlayer && dragState?.moved);
+      {/* Universal Orthographic 3D Brawl Chessboard */}
+      <section className={`board-column${boardShake ? ' stage-shake-soft' : ''}`} aria-label="Brawl board">
+        <div className="brawl-ortho-wrap">
+          <Ortho3DBoard
+            pieces={brawlPieces}
+            themeId={themeId}
+            pieceSetId={pieceSetId}
+            flipped={false}
+            selectedSquare={selectedSquare}
+            legalTargets={brawlLegalTargets}
+            lastFrom={state.lastEnemyFrom ?? state.lastPlayerFrom}
+            lastTo={state.lastEnemyTo ?? state.playerSquare}
+            checkedSquare={null}
+            showPaths={showPaths}
+            anim={
+              state.lastPlayerFrom
+                ? {
+                    from: state.lastPlayerFrom,
+                    to: state.playerSquare,
+                    seq: state.turn,
+                    isCapture: state.lastEvent?.type === 'capture',
+                  }
+                : undefined
+            }
+            onSquareClick={handleOrthoBrawlClick}
+          />
 
-                return (
-                  <div
-                    key={sq}
-                    className={[
-                      'square',
-                      isLight ? 'square-light' : 'square-dark',
-                      isLastMove ? 'square-last-move' : '',
-                      isSelected ? 'square-selected' : '',
-                      isDragHover ? 'square-drag-hover' : '',
-                      phase === 'playing' && state.phase === 'player' && isPlayer
-                        ? 'square-draggable'
-                        : '',
-                      isLegal ? 'square-target' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    role="gridcell"
-                    onPointerDown={(e) => handleSquarePointerDown(e, sq)}
-                  >
-                    {colIdx === 0 && (
-                      <span
-                        className={`coord coord-rank ${isLight ? 'coord-on-light' : 'coord-on-dark'}`}
-                      >
-                        {rank}
-                      </span>
-                    )}
-                    {rowIdx === 7 && (
-                      <span
-                        className={`coord coord-file ${isLight ? 'coord-on-light' : 'coord-on-dark'}`}
-                      >
-                        {file}
-                      </span>
-                    )}
-
-                    {showActivePaths && isLegal && !enemy && <span className="move-dot" />}
-                    {showActivePaths && isLegal && Boolean(enemy) && (
-                      <span className="capture-ring" />
-                    )}
-
-                    {isPlayer && (
-                      <div
-                        key={`p-${state.champion}-${state.playerSquare}-${state.turn}`}
-                        className={[
-                          'piece-wrap',
-                          'brawl-champion-wrap',
-                          isDraggingPlayer ? 'piece-ghost' : 'brawl-piece-pop',
-                        ].join(' ')}
-                      >
-                        <ChessPiece type={state.champion} color="w" className="piece-svg" />
-                      </div>
-                    )}
-
-                    {!isPlayer && enemy && (
-                      <div
-                        key={`e-${enemy.id}-${enemy.isNew ? 'new' : state.turn}`}
-                        className={[
-                          'piece-wrap',
-                          enemy.isNew ? 'brawl-enemy-spawn' : '',
-                          enemy.moved ? 'brawl-piece-pop' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                      >
-                        <ChessPiece type={enemy.type} color="b" className="piece-svg" />
-                      </div>
-                    )}
-
-                    {hasPop && floatPop && (
-                      <span
-                        key={floatPop.id}
-                        className={`brawl-float-pop ${floatPop.kind === 'gain' ? 'pop-gain' : 'pop-loss'}`}
-                      >
-                        {floatPop.text}
-                      </span>
-                    )}
-                  </div>
-                );
-              }),
-            )}
-
-            {/* Wave-clear toast right over the board */}
-            {waveToast && (
-              <div key={waveToast.id} className="brawl-wave-toast" role="status">
-                <span className="wave-toast-title">WAVE {waveToast.wave}!</span>
-                <span className="wave-toast-sub">
-                  +{waveToast.bonus} pts{waveToast.healed ? ' · +1 Heart' : ''}
-                </span>
-              </div>
-            )}
-          </div>
+          {/* Wave-clear toast right over the board */}
+          {waveToast && (
+            <div key={waveToast.id} className="brawl-wave-toast" role="status">
+              <span className="wave-toast-title">WAVE {waveToast.wave}!</span>
+              <span className="wave-toast-sub">
+                +{waveToast.bonus} pts{waveToast.healed ? ' · +1 Heart' : ''}
+              </span>
+            </div>
+          )}
         </div>
-
-        {/* Floating dragged champion piece */}
-        {dragState && dragState.moved && (
-          <div
-            className="drag-floating-piece"
-            style={{
-              width: dragState.squareSize * 1.12,
-              height: dragState.squareSize * 1.12,
-              transform: `translate3d(${dragState.x}px, ${dragState.y}px, 0) translate(-50%, -50%)`,
-            }}
-          >
-            <ChessPiece type={state.champion} color="w" className="piece-svg" />
-          </div>
-        )}
       </section>
 
       {/* Side Panel: 2-Step Setup OR Live Brawl HUD */}

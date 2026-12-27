@@ -154,7 +154,7 @@ body {
   align-items: baseline;
   gap: 1px;
   font-weight: 900;
-  color: var(--ink-strong);
+  color: #1f2b22;
 }
 
 .pile-owner-black .tray-multiplier {

@@ -3,14 +3,12 @@ import React, { useEffect } from 'react';
 interface PlayModeModalProps {
   open: boolean;
   onSelectSolo: () => void;
-  onSelectArena: () => void;
   onClose: () => void;
 }
 
 export const PlayModeModal: React.FC<PlayModeModalProps> = ({
   open,
   onSelectSolo,
-  onSelectArena,
   onClose,
 }) => {
   useEffect(() => {
@@ -65,25 +63,6 @@ export const PlayModeModal: React.FC<PlayModeModalProps> = ({
             <span className="mode-opt-copy">
               <span className="mode-opt-title">Solo</span>
               <span className="mode-opt-sub">Play both sides</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-no-click-sound="true"
-            className="play-mode-option option-arena"
-            onClick={onSelectArena}
-          >
-            <span className="mode-opt-icon">
-              <svg viewBox="0 0 24 24" className="mode-opt-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
-                <polyline points="3 7 12 12 21 7" />
-                <line x1="12" y1="22" x2="12" y2="12" />
-              </svg>
-            </span>
-            <span className="mode-opt-copy">
-              <span className="mode-opt-title">3D Arena</span>
-              <span className="mode-opt-sub">Studio, Anime &amp; Cartoon FX</span>
             </span>
           </button>
 

@@ -23,6 +23,7 @@ interface Arena3DViewProps {
 
 const SKIN_OPTIONS: Array<{ id: ArenaSkin; label: string }> = [
   { id: 'studio', label: 'Studio' },
+  { id: 'manga', label: 'Manga' },
   { id: 'anime', label: 'Anime' },
   { id: 'cartoon', label: 'Cartoon' },
 ];

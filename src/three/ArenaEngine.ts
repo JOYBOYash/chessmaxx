@@ -8,6 +8,9 @@ import {
   type ArenaSkinPalette,
 } from './pieceFactory';
 import {
+  createCircuitTexture,
+  createCrackDecalTexture,
+  createCrosshairTexture,
   createGlowDiscTexture,
   createGoldLabelTexture,
   createToonGradientMap,
@@ -131,6 +134,9 @@ export class ArenaEngine {
   private glowTex: THREE.CanvasTexture;
   private starGeom: THREE.ExtrudeGeometry;
   private sweatGeom: THREE.LatheGeometry;
+  private circuitTex: THREE.CanvasTexture;
+  private crackTex: THREE.CanvasTexture;
+  private crosshairTex: THREE.CanvasTexture;
 
   private boardGroup = new THREE.Group();
   private pieceGroup = new THREE.Group();
@@ -194,6 +200,7 @@ export class ArenaEngine {
   private frameTexStudio!: THREE.CanvasTexture;
   private lightTexStudio!: THREE.CanvasTexture;
   private darkTexStudio!: THREE.CanvasTexture;
+  private labelMats: THREE.MeshBasicMaterial[] = [];
 
   constructor(container: HTMLElement, initialSkin: ArenaSkin, callbacks: ArenaCallbacks) {
     this.container = container;
@@ -230,6 +237,9 @@ export class ArenaEngine {
     this.skinPal = createSkinMaterials(this.skin, this.toonGrad);
     this.starGeom = createStarGeometry(0.18, 0.08, 0.05);
     this.sweatGeom = createSweatDropGeometry();
+    this.circuitTex = createCircuitTexture(512);
+    this.crackTex = createCrackDecalTexture(256);
+    this.crosshairTex = createCrosshairTexture(256);
 
     this.highlightMatSelect = new THREE.MeshBasicMaterial({
       color: '#ffe047',
@@ -279,9 +289,10 @@ export class ArenaEngine {
   }
 
   private getBgColor(skin: ArenaSkin): string {
+    if (skin === 'manga') return '#07080b';
     if (skin === 'anime') return '#0f1628';
-    if (skin === 'cartoon') return '#3b2416';
-    return '#2c190f';
+    if (skin === 'cartoon') return '#2f5e4f';
+    return '#1d120c';
   }
 
   private setupLighting() {
@@ -413,7 +424,7 @@ export class ArenaEngine {
       }
     }
 
-    // Raised metallic gold coordinates (a-h along near edge, 1-8 along left edge)
+    // Raised metallic coordinates (a-h along near edge, 1-8 along left edge)
     const coordPlane = new THREE.PlaneGeometry(0.46, 0.46);
     for (let f = 0; f < 8; f++) {
       const tex = createGoldLabelTexture(FILES[f]);
@@ -422,6 +433,7 @@ export class ArenaEngine {
       label.rotation.x = -Math.PI / 2;
       label.position.set(f - 3.5, -0.008, 4.4);
       this.boardGroup.add(label);
+      this.labelMats.push(mat);
     }
     for (let r = 0; r < 8; r++) {
       const tex = createGoldLabelTexture(String(8 - r));
@@ -430,6 +442,7 @@ export class ArenaEngine {
       label.rotation.x = -Math.PI / 2;
       label.position.set(-4.4, -0.008, r - 3.5);
       this.boardGroup.add(label);
+      this.labelMats.push(mat);
     }
 
     // Engraved gold brand plaque along the far wooden rim
@@ -448,10 +461,22 @@ export class ArenaEngine {
     brandMesh.rotation.x = -Math.PI / 2;
     brandMesh.position.set(0, -0.008, -4.4);
     this.boardGroup.add(brandMesh);
+    this.labelMats.push(brandMat);
   }
 
   private applyBoardTheme(skin: ArenaSkin) {
-    if (skin === 'anime') {
+    if (skin === 'manga') {
+      this.tableMat.map = this.circuitTex;
+      this.tableMat.color.set('#ffffff');
+      this.tableMat.roughness = 0.82;
+      this.frameMat.map = null;
+      this.frameMat.color.set('#14171f');
+      this.trimMat.color.set('#f1f5f9');
+      this.lightSqMat.map = null;
+      this.lightSqMat.color.set('#f4f6fa');
+      this.darkSqMat.map = null;
+      this.darkSqMat.color.set('#171920');
+    } else if (skin === 'anime') {
       this.tableMat.map = null;
       this.tableMat.color.set('#0f172a');
       this.tableMat.roughness = 0.65;
@@ -463,16 +488,16 @@ export class ArenaEngine {
       this.darkSqMat.map = null;
       this.darkSqMat.color.set('#263a5c');
     } else if (skin === 'cartoon') {
-      this.tableMat.map = this.tableTexStudio;
-      this.tableMat.color.set('#ffffff');
-      this.tableMat.roughness = 0.42;
-      this.frameMat.map = this.frameTexStudio;
-      this.frameMat.color.set('#ffffff');
-      this.trimMat.color.set('#ffd02a');
+      this.tableMat.map = null;
+      this.tableMat.color.set('#31695b');
+      this.tableMat.roughness = 0.68;
+      this.frameMat.map = null;
+      this.frameMat.color.set('#f5f0e1');
+      this.trimMat.color.set('#c9ae72');
       this.lightSqMat.map = null;
-      this.lightSqMat.color.set('#fff5de');
+      this.lightSqMat.color.set('#f6e7bd');
       this.darkSqMat.map = null;
-      this.darkSqMat.color.set('#469c46');
+      this.darkSqMat.color.set('#c9ae72');
     } else {
       this.tableMat.map = this.tableTexStudio;
       this.tableMat.color.set('#ffffff');
@@ -490,6 +515,18 @@ export class ArenaEngine {
     this.trimMat.needsUpdate = true;
     this.lightSqMat.needsUpdate = true;
     this.darkSqMat.needsUpdate = true;
+
+    const labelTint =
+      skin === 'manga'
+        ? '#f8fafc'
+        : skin === 'anime'
+          ? '#7dd3fc'
+          : skin === 'cartoon'
+            ? '#7c6434'
+            : '#ffffff';
+    for (const mat of this.labelMats) {
+      mat.color.set(labelTint);
+    }
   }
 
   public setSkin(nextSkin: ArenaSkin) {
@@ -691,9 +728,9 @@ export class ArenaEngine {
   private spawnCapturedFX(atSq: Square, capType: PieceSymbol, capColor: Color) {
     const pos = sqToWorld(atSq);
     this.shakeTime = 0.22;
-    this.shakeMag = this.skin === 'anime' ? 0.24 : 0.14;
-    if (this.skin === 'anime') {
-      this.hitstopTimer = 0.055; // Punchy anime impact frame!
+    this.shakeMag = this.skin === 'anime' || this.skin === 'manga' ? 0.24 : 0.14;
+    if (this.skin === 'anime' || this.skin === 'manga') {
+      this.hitstopTimer = 0.055; // Punchy impact frame!
     }
 
     // Add knocked-over captured piece resting on the wooden tabletop beside the board!
@@ -708,6 +745,60 @@ export class ArenaEngine {
     fallen.rotation.set(Math.PI / 2 - 0.12, (idx * 1.1) % Math.PI, 0.3);
     fallen.scale.setScalar(0.86);
     this.fallenGroup.add(fallen);
+
+    if (this.skin === 'manga') {
+      // Manga shattered fracture decal on the square!
+      const crackMat = new THREE.MeshBasicMaterial({
+        map: this.crackTex,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+      });
+      const crackMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.18), crackMat);
+      crackMesh.rotation.x = -Math.PI / 2;
+      crackMesh.position.set(pos.x, 0.02, pos.z);
+      this.fxGroup.add(crackMesh);
+      this.slashes.push({ mesh: crackMesh, elapsed: 0, life: 1.15 });
+
+      // Blazing diagonal white manga speed-line slash
+      const slashMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 1,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const slashMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.14), slashMat);
+      slashMesh.position.set(pos.x, 0.92, pos.z);
+      slashMesh.rotation.set(0.18, this.camYaw, -0.72);
+      this.fxGroup.add(slashMesh);
+      this.slashes.push({ mesh: slashMesh, elapsed: 0, life: 0.34 });
+
+      // Sharp monochrome jagged debris chips
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.25;
+        const speed = 2.4 + Math.random() * 2.8;
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? '#ffffff' : '#1b1f26',
+          transparent: true,
+          opacity: 1,
+        });
+        const chip = new THREE.Mesh(new THREE.TetrahedronGeometry(0.1, 0), mat);
+        chip.position.set(pos.x, 0.52, pos.z);
+        this.fxGroup.add(chip);
+        this.particles.push({
+          mesh: chip,
+          vel: new THREE.Vector3(Math.cos(ang) * speed, 2.8 + Math.random() * 2.4, Math.sin(ang) * speed),
+          rotVel: new THREE.Vector3(8, 10, 6),
+          elapsed: 0,
+          life: 0.8,
+          fadeStart: 0.38,
+          scale0: 1.05,
+          gravity: 8.5,
+        });
+      }
+      return;
+    }
 
     if (this.skin === 'anime') {
       // Dramatic diagonal katana slash energy ribbon
@@ -785,6 +876,22 @@ export class ArenaEngine {
     this.shakeTime = 0.16;
     this.shakeMag = 0.1;
 
+    if (this.skin === 'manga') {
+      // Glowing white concentric crosshair ring pulsing beneath the checked King!
+      const ringMat = new THREE.MeshBasicMaterial({
+        map: this.crosshairTex,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(pos.x, 0.025, pos.z);
+      this.fxGroup.add(ring);
+      this.slashes.push({ mesh: ring, elapsed: 0, life: 1.1 });
+      return;
+    }
+
     // Expressive anime panic sweat drops popping beside the checked King!
     const sweatMat = new THREE.MeshPhysicalMaterial({
       color: '#5ecbff',
@@ -821,6 +928,21 @@ export class ArenaEngine {
     this.targetPitch = 0.62;
     this.shakeTime = 0.4;
     this.shakeMag = 0.22;
+
+    // Dramatic vertical white light pillar beam on Manga checkmate!
+    if (this.skin === 'manga') {
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 14, 24, 1, true), beamMat);
+      beam.position.set(pos.x, 7, pos.z);
+      this.fxGroup.add(beam);
+      this.slashes.push({ mesh: beam, elapsed: 0, life: 2.2 });
+    }
 
     // Big golden star fountain over the checkmated King
     for (let i = 0; i < 24; i++) {
@@ -1060,6 +1182,9 @@ export class ArenaEngine {
     this.glowTex.dispose();
     this.starGeom.dispose();
     this.sweatGeom.dispose();
+    this.circuitTex.dispose();
+    this.crackTex.dispose();
+    this.crosshairTex.dispose();
     this.highlightMatSelect.dispose();
     this.highlightMatLast.dispose();
     this.highlightMatCheck.dispose();

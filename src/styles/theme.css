@@ -1,166 +1,183 @@
 /*
- * Chess Maxx Modular Theme System
- * --------------------------------
- * Default active theme: "classic-sunrise"
- *
- * Included themes:
- *   - classic-sunrise  (Classic Sunrise)
- *   - modern-midnight  (Modern Midnight)
- *   - christmas-vibe   (Christmas Vibe)
+ * Chess Maxx Universal Theme System
+ * ---------------------------------
+ * 8 clean, atmospheric themes powering the orthographic top-down board,
+ * atmospheric edge fog, UI surfaces, trays, modals, and tactical accents
+ * uniformly across Main Menu, Solo, and Brawl.
  */
 
 :root,
 [data-theme='classic-sunrise'] {
-  /* ── Page & Elevated Surfaces ── */
-  --bg-page: #f4f6f1;
-  --bg-gradient: radial-gradient(circle at 22% 15%, #ffffff 0%, #f4f6f1 60%, #e9eee4 100%);
-  --surface: #ffffff;
-  --surface-muted: #f4f7f1;
-  --surface-soft: #e8eee3;
-  --lip-card: #ccd6c3;
-  --lip-subtle: #dfe6d8;
+  --bg-page: #24473e;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #407869 0%, #24473e 56%, #11241f 100%);
+  --edge-fog: rgba(11, 24, 21, 0.72);
+  --board-spotlight: rgba(255, 238, 194, 0.16);
+  --bg-pattern-dot: rgba(255, 255, 255, 0.045);
 
-  /* ── Danger Surface ── */
-  --danger-bg: #fff1f2;
-  --danger-lip: #f5c6cb;
-  --danger-ink: #b51223;
+  --ink-border: rgba(14, 26, 22, 0.55);
+  --ink-shadow: #12211d;
+  --bezel-outer: #ede5d4;
+  --bezel-lip: #8c7c5e;
 
-  /* ── Active Highlight Surface (Brawl pick) ── */
-  --accent-warm-bg: #fff4d1;
-  --accent-warm-lip: #d99a00;
+  --surface: #f7f3ea;
+  --surface-muted: #ebe4d5;
+  --surface-soft: #ddd4c0;
+  --lip-card: #9c8f76;
+  --lip-subtle: #c8beaa;
 
-  /* ── Typography Inks ── */
-  --ink-strong: #2b3629;
-  --ink-muted: #657361;
-  --ink-soft: #92a08e;
+  --danger-bg: #fdecec;
+  --danger-lip: #c98a8f;
+  --danger-ink: #b91c1c;
+  --accent-warm-bg: #ffefc2;
+  --accent-warm-lip: #c99214;
+
+  --ink-strong: #1e2a25;
+  --ink-muted: #506058;
+  --ink-soft: #75857c;
   --font-main: 'Nunito', ui-rounded, 'SF Pro Rounded', 'Trebuchet MS', system-ui, sans-serif;
 
-  /* ── Chessboard Palette ── */
-  --sq-light: #f6f3e8;
-  --sq-dark: #84c458;
-  --sq-last-light: #f6e784;
-  --sq-last-dark: #b6d645;
-  --sq-selected-light: #ffe361;
-  --sq-selected-dark: #e6cc3b;
-  --board-frame: #dce4d3;
-  --board-lip: #b8c7ad;
-  --coord-on-light: #6ea847;
-  --coord-on-dark: #f6f3e8;
-  --move-indicator: rgba(31, 50, 22, 0.24);
+  --sq-light: #f2e4c2;
+  --sq-dark: #c9ae76;
+  --sq-last-light: #ffe066;
+  --sq-last-dark: #dfb235;
+  --sq-selected-light: #f08a6c;
+  --sq-selected-dark: #d96443;
+  --sq-check: #e0533c;
 
-  /* ── Brand & Tactile 3D Button Accents ── */
-  --duo-green: #58cc02;
-  --duo-green-hover: #61d805;
-  --duo-green-lip: #46a302;
-  --duo-blue: #1cb0f6;
-  --duo-blue-hover: #2ab9ff;
-  --duo-blue-lip: #158bc4;
-  --duo-red: #ff4b4b;
-  --duo-red-lip: #d42c2c;
-  --duo-gold: #ffc800;
-  --duo-gold-lip: #d4a200;
+  --slab-top: #ece3cf;
+  --slab-side-1: #9e8f70;
+  --slab-side-2: #5d533f;
+  --slab-rim: #c9583e;
+  --slab-glow: rgba(242, 200, 120, 0.24);
+  --slab-blueprint: rgba(245, 230, 195, 0.22);
+  --board-frame: #ece3cf;
+  --board-lip: #6e634c;
+  --coord-on-light: #7c6438;
+  --coord-on-dark: #54411f;
+  --move-indicator: rgba(28, 38, 32, 0.28);
 
-  /* ── Captured Tray Surfaces ── */
-  --tray-white-bg: #ffffff;
-  --tray-white-lip: #cbd5c3;
-  --tray-black-bg: #2f3e4b;
-  --tray-black-lip: #1b252e;
+  --duo-green: #38b86a;
+  --duo-green-hover: #47cc7b;
+  --duo-green-lip: #218046;
+  --duo-blue: #2596e8;
+  --duo-blue-hover: #3ca9f5;
+  --duo-blue-lip: #1668a6;
+  --duo-red: #e04352;
+  --duo-red-lip: #a32633;
+  --duo-gold: #f5bf24;
+  --duo-gold-lip: #ba8b0d;
 
-  /* ── Inverted King Turn Badge ── */
-  --turn-for-white-bg: #23303b;
-  --turn-for-white-lip: #131b22;
-  --turn-for-black-bg: #ffffff;
-  --turn-for-black-lip: #c9d4c0;
+  --tray-white-bg: #f4eee0;
+  --tray-white-lip: #8c7f67;
+  --tray-black-bg: #223035;
+  --tray-black-lip: #0f1619;
 
-  /* ── 5-Tier Move Grade Palette ── */
-  --grade-best: #1cb0f6;
-  --grade-best-lip: #158bc4;
-  --grade-excellent: #f5b400;
-  --grade-excellent-lip: #c48d00;
-  --grade-good: #58cc02;
-  --grade-good-lip: #46a302;
-  --grade-miss: #ffe033;
-  --grade-miss-lip: #cfa800;
-  --grade-blunder: #e6192e;
-  --grade-blunder-lip: #9c0918;
+  --turn-for-white-bg: #1e2c30;
+  --turn-for-white-lip: #0c1214;
+  --turn-for-black-bg: #f4eee0;
+  --turn-for-black-lip: #8c7f67;
 
-  /* ── Guidance Arrow & Glowing Diamond Tokens ── */
-  --arrow-best: #009eff;
-  --arrow-best-glow: rgba(0, 162, 255, 0.9);
-  --arrow-exc: #f59e0b;
-  --arrow-exc-glow: rgba(255, 176, 0, 0.88);
+  --grade-best: #2596e8;
+  --grade-best-lip: #1668a6;
+  --grade-excellent: #f5bf24;
+  --grade-excellent-lip: #ba8b0d;
+  --grade-good: #38b86a;
+  --grade-good-lip: #218046;
+  --grade-miss: #f59e0b;
+  --grade-miss-lip: #b56f04;
+  --grade-blunder: #e04352;
+  --grade-blunder-lip: #a32633;
 
-  /* ── Squircle Radii Tokens ── */
-  --radius-board: 22px;
-  --radius-grid: 14px;
+  --arrow-best: #1cb0f6;
+  --arrow-best-glow: rgba(28, 176, 246, 0.9);
+  --arrow-exc: #f5b400;
+  --arrow-exc-glow: rgba(245, 180, 0, 0.88);
+
+  --radius-board: 18px;
+  --radius-grid: 10px;
   --radius-card: 16px;
-  --radius-tray: 18px;
+  --radius-tray: 16px;
   --radius-btn: 13px;
-  --radius-modal: 22px;
+  --radius-modal: 20px;
 
-  /* ── Motion Tokens ── */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* ── Minimal Featherlight Cursors ── */
   --cursor-default: url('/cursors/default.svg') 6 4, auto;
   --cursor-pointer: url('/cursors/pointer.svg') 8 4, pointer;
   --cursor-grab: url('/cursors/grab.svg') 12 12, grab;
   --cursor-grabbing: url('/cursors/grabbing.svg') 12 12, grabbing;
 }
 
-/* ── Modern Midnight Theme ── */
+/* ── Modern Midnight ── */
 [data-theme='modern-midnight'] {
-  --bg-page: #0d1422;
-  --bg-gradient: radial-gradient(circle at 22% 14%, #1a2944 0%, #0f1727 56%, #090e18 100%);
-  --surface: #182336;
-  --surface-muted: #121c2c;
-  --surface-soft: #22314a;
-  --lip-card: #0b111c;
-  --lip-subtle: #0e1624;
+  --bg-page: #101e38;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #1f3c70 0%, #101e38 56%, #060c18 100%);
+  --edge-fog: rgba(4, 9, 20, 0.8);
+  --board-spotlight: rgba(56, 189, 248, 0.16);
+  --bg-pattern-dot: rgba(140, 200, 255, 0.05);
 
-  --danger-bg: #2f141b;
-  --danger-lip: #591c28;
-  --danger-ink: #ff7b8a;
+  --ink-border: rgba(6, 12, 24, 0.65);
+  --ink-shadow: #060b16;
+  --bezel-outer: #203152;
+  --bezel-lip: #0a1324;
 
-  --accent-warm-bg: #312817;
-  --accent-warm-lip: #b88a18;
+  --surface: #18233a;
+  --surface-muted: #111a2d;
+  --surface-soft: #243352;
+  --lip-card: #09101e;
+  --lip-subtle: #0e1628;
 
-  --ink-strong: #edf4fc;
-  --ink-muted: #9eb0ca;
-  --ink-soft: #6f83a0;
+  --danger-bg: #361422;
+  --danger-lip: #5e1d36;
+  --danger-ink: #ff7b90;
 
-  --sq-light: #d8e3f2;
-  --sq-dark: #344969;
-  --sq-last-light: #8ec2f0;
-  --sq-last-dark: #3d74a8;
-  --sq-selected-light: #6fd3ff;
-  --sq-selected-dark: #258cc4;
-  --board-frame: #202e47;
-  --board-lip: #0c1320;
-  --coord-on-light: #344969;
-  --coord-on-dark: #d8e3f2;
-  --move-indicator: rgba(14, 24, 42, 0.34);
+  --accent-warm-bg: #332914;
+  --accent-warm-lip: #967214;
+
+  --ink-strong: #edf4ff;
+  --ink-muted: #9eb3d1;
+  --ink-soft: #6e85a8;
+
+  --sq-light: #dce6f7;
+  --sq-dark: #344f7a;
+  --sq-last-light: #7ccdff;
+  --sq-last-dark: #257dc9;
+  --sq-selected-light: #ff7890;
+  --sq-selected-dark: #d43855;
+  --sq-check: #f43f5e;
+
+  --slab-top: #1d2d4a;
+  --slab-side-1: #0f1a2e;
+  --slab-side-2: #070d18;
+  --slab-rim: #38bdf8;
+  --slab-glow: rgba(56, 189, 248, 0.34);
+  --slab-blueprint: rgba(125, 211, 252, 0.28);
+  --board-frame: #1d2d4a;
+  --board-lip: #0a1222;
+  --coord-on-light: #2b4570;
+  --coord-on-dark: #d5e2f7;
+  --move-indicator: rgba(12, 20, 38, 0.34);
 
   --duo-green: #22c55e;
-  --duo-green-hover: #2dd46a;
+  --duo-green-hover: #36d970;
   --duo-green-lip: #15803d;
   --duo-blue: #38bdf8;
-  --duo-blue-hover: #52c8fa;
+  --duo-blue-hover: #5ccbff;
   --duo-blue-lip: #0284c7;
   --duo-red: #f43f5e;
   --duo-red-lip: #be123c;
   --duo-gold: #fbbf24;
-  --duo-gold-lip: #c2870a;
+  --duo-gold-lip: #b88208;
 
-  --tray-white-bg: #24334d;
-  --tray-white-lip: #101826;
-  --tray-black-bg: #111824;
-  --tray-black-lip: #070b12;
+  --tray-white-bg: #223252;
+  --tray-white-lip: #0b1222;
+  --tray-black-bg: #101726;
+  --tray-black-lip: #050910;
 
-  --turn-for-white-bg: #101824;
-  --turn-for-white-lip: #05080d;
-  --turn-for-black-bg: #dce6f5;
-  --turn-for-black-lip: #8a9db8;
+  --turn-for-white-bg: #0e1626;
+  --turn-for-white-lip: #05080f;
+  --turn-for-black-bg: #dce6f7;
+  --turn-for-black-lip: #6e85a8;
 
   --arrow-best: #38bdf8;
   --arrow-best-glow: rgba(56, 189, 248, 0.92);
@@ -168,59 +185,461 @@
   --arrow-exc-glow: rgba(251, 191, 36, 0.9);
 }
 
-/* ── Christmas Vibe Theme ── */
+/* ── Anime (Twilight Shonen Indigo + Sakura Coral + Sky Cyan) ── */
+[data-theme='anime'] {
+  --bg-page: #1e1b3a;
+  --bg-gradient: radial-gradient(circle at 42% 42%, #3f3673 0%, #1e1b3a 56%, #0d0a1f 100%);
+  --edge-fog: rgba(10, 7, 26, 0.78);
+  --board-spotlight: rgba(255, 130, 185, 0.16);
+  --bg-pattern-dot: rgba(255, 175, 215, 0.06);
+
+  --ink-border: rgba(10, 8, 22, 0.65);
+  --ink-shadow: #090717;
+  --bezel-outer: #2c2754;
+  --bezel-lip: #120e29;
+
+  --surface: #242047;
+  --surface-muted: #1b1738;
+  --surface-soft: #342f61;
+  --lip-card: #100d24;
+  --lip-subtle: #151130;
+
+  --danger-bg: #3e152c;
+  --danger-lip: #7a1c48;
+  --danger-ink: #ff7eb6;
+
+  --accent-warm-bg: #3d2c36;
+  --accent-warm-lip: #b56c8e;
+
+  --ink-strong: #f6f3ff;
+  --ink-muted: #bcb6e0;
+  --ink-soft: #857eb0;
+
+  --sq-light: #eef4ff;
+  --sq-dark: #6c7cc4;
+  --sq-last-light: #7ae2ff;
+  --sq-last-dark: #3b82d6;
+  --sq-selected-light: #ff8fb8;
+  --sq-selected-dark: #e04d84;
+  --sq-check: #ff477e;
+
+  --slab-top: #2c2654;
+  --slab-side-1: #1a1536;
+  --slab-side-2: #0c091c;
+  --slab-rim: #ff6fa3;
+  --slab-glow: rgba(96, 200, 255, 0.3);
+  --slab-blueprint: rgba(255, 145, 195, 0.32);
+  --board-frame: #2c2654;
+  --board-lip: #110d26;
+  --coord-on-light: #3f4b91;
+  --coord-on-dark: #eef4ff;
+  --move-indicator: rgba(20, 24, 56, 0.34);
+
+  --duo-green: #2cc9f0;
+  --duo-green-hover: #52d7f7;
+  --duo-green-lip: #0f7d9e;
+  --duo-blue: #ff6fa3;
+  --duo-blue-hover: #ff8cb6;
+  --duo-blue-lip: #b83364;
+  --duo-red: #ff477e;
+  --duo-red-lip: #ad1c49;
+  --duo-gold: #ffbe3b;
+  --duo-gold-lip: #b87c07;
+
+  --tray-white-bg: #2e2a57;
+  --tray-white-lip: #120e2b;
+  --tray-black-bg: #15122b;
+  --tray-black-lip: #070512;
+
+  --turn-for-white-bg: #141129;
+  --turn-for-white-lip: #060412;
+  --turn-for-black-bg: #eef4ff;
+  --turn-for-black-lip: #6c7cc4;
+
+  --arrow-best: #2cc9f0;
+  --arrow-best-glow: rgba(44, 201, 240, 0.92);
+  --arrow-exc: #ff6fa3;
+  --arrow-exc-glow: rgba(255, 111, 163, 0.92);
+}
+
+/* ── Manga (Pure Monochrome B&W Ink Void — @TheRook77!) ── */
+[data-theme='manga'],
+[data-theme='manga-ink'] {
+  --bg-page: #0c0d11;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #242833 0%, #0e1016 56%, #040507 100%);
+  --edge-fog: rgba(2, 3, 5, 0.86);
+  --board-spotlight: rgba(255, 255, 255, 0.14);
+  --bg-pattern-dot: rgba(255, 255, 255, 0.05);
+
+  --ink-border: rgba(255, 255, 255, 0.22);
+  --ink-shadow: #000000;
+  --bezel-outer: #1a1d24;
+  --bezel-lip: #050608;
+
+  --surface: #181b22;
+  --surface-muted: #111318;
+  --surface-soft: #262b36;
+  --lip-card: #050608;
+  --lip-subtle: #323846;
+
+  --danger-bg: #262830;
+  --danger-lip: #050608;
+  --danger-ink: #ffffff;
+
+  --accent-warm-bg: #2b2f3a;
+  --accent-warm-lip: #050608;
+
+  --ink-strong: #f8fafc;
+  --ink-muted: #cbd5e1;
+  --ink-soft: #94a3b8;
+
+  --sq-light: #f4f6fa;
+  --sq-dark: #20242d;
+  --sq-last-light: #cfd6e2;
+  --sq-last-dark: #545c6e;
+  --sq-selected-light: #e2e8f0;
+  --sq-selected-dark: #6b7280;
+  --sq-check: #cbd5e1;
+
+  --slab-top: #1f232c;
+  --slab-side-1: #101217;
+  --slab-side-2: #050608;
+  --slab-rim: #f8fafc;
+  --slab-glow: rgba(255, 255, 255, 0.28);
+  --slab-blueprint: rgba(255, 255, 255, 0.28);
+  --board-frame: #1f232c;
+  --board-lip: #050608;
+  --coord-on-light: #181b22;
+  --coord-on-dark: #f4f6fa;
+  --move-indicator: rgba(130, 140, 160, 0.48);
+
+  --duo-green: #f4f6fa;
+  --duo-green-hover: #ffffff;
+  --duo-green-lip: #94a3b8;
+  --duo-blue: #94a3b8;
+  --duo-blue-hover: #cbd5e1;
+  --duo-blue-lip: #475569;
+  --duo-red: #334155;
+  --duo-red-lip: #1e293b;
+  --duo-gold: #e2e8f0;
+  --duo-gold-lip: #64748b;
+
+  --tray-white-bg: #222630;
+  --tray-white-lip: #06070a;
+  --tray-black-bg: #101217;
+  --tray-black-lip: #000000;
+
+  --turn-for-white-bg: #111319;
+  --turn-for-white-lip: #000000;
+  --turn-for-black-bg: #f4f6fa;
+  --turn-for-black-lip: #64748b;
+
+  --arrow-best: #ffffff;
+  --arrow-best-glow: rgba(255, 255, 255, 0.9);
+  --arrow-exc: #94a3b8;
+  --arrow-exc-glow: rgba(203, 213, 225, 0.88);
+}
+
+/* ── Cartoon (Plush Meadow Tabletop + Warm Golden Rim!) ── */
+[data-theme='cartoon'] {
+  --bg-page: #254f3b;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #458a68 0%, #254f3b 56%, #11291d 100%);
+  --edge-fog: rgba(10, 26, 18, 0.72);
+  --board-spotlight: rgba(255, 232, 130, 0.18);
+  --bg-pattern-dot: rgba(255, 240, 175, 0.06);
+
+  --ink-border: rgba(18, 34, 24, 0.55);
+  --ink-shadow: #12241a;
+  --bezel-outer: #f5ecda;
+  --bezel-lip: #9e8a62;
+
+  --surface: #fff9ec;
+  --surface-muted: #f2e8d0;
+  --surface-soft: #e3d6b8;
+  --lip-card: #a8956e;
+  --lip-subtle: #cfc09d;
+
+  --danger-bg: #ffe8ea;
+  --danger-lip: #c9838b;
+  --danger-ink: #c42333;
+  --accent-warm-bg: #fff0a8;
+  --accent-warm-lip: #c7940e;
+
+  --ink-strong: #233022;
+  --ink-muted: #526350;
+  --ink-soft: #788776;
+
+  --sq-light: #fff3db;
+  --sq-dark: #5ca856;
+  --sq-last-light: #ffe266;
+  --sq-last-dark: #b6d63b;
+  --sq-selected-light: #ffcb47;
+  --sq-selected-dark: #e6ab22;
+  --sq-check: #ef4444;
+
+  --slab-top: #f2e7ce;
+  --slab-side-1: #b5a074;
+  --slab-side-2: #695b3d;
+  --slab-rim: #f2b705;
+  --slab-glow: rgba(255, 210, 50, 0.28);
+  --slab-blueprint: rgba(255, 232, 150, 0.28);
+  --board-frame: #f2e7ce;
+  --board-lip: #8c7a54;
+  --coord-on-light: #4a8f45;
+  --coord-on-dark: #fff3db;
+  --move-indicator: rgba(26, 48, 22, 0.28);
+
+  --duo-green: #58cc02;
+  --duo-green-hover: #6ad916;
+  --duo-green-lip: #3e9101;
+  --duo-blue: #1cb0f6;
+  --duo-blue-hover: #3dc0fc;
+  --duo-blue-lip: #127bb0;
+  --duo-red: #ff4b4b;
+  --duo-red-lip: #c42929;
+  --duo-gold: #ffd02a;
+  --duo-gold-lip: #c29208;
+
+  --tray-white-bg: #fff8e8;
+  --tray-white-lip: #a3926d;
+  --tray-black-bg: #26382f;
+  --tray-black-lip: #111c16;
+
+  --turn-for-white-bg: #203329;
+  --turn-for-white-lip: #0d1712;
+  --turn-for-black-bg: #fff8e8;
+  --turn-for-black-lip: #a3926d;
+
+  --arrow-best: #1cb0f6;
+  --arrow-best-glow: rgba(28, 176, 246, 0.9);
+  --arrow-exc: #f5b400;
+  --arrow-exc-glow: rgba(245, 180, 0, 0.88);
+}
+
+/* ── Synth Neon ── */
+[data-theme='synth-neon'] {
+  --bg-page: #131626;
+  --bg-gradient: radial-gradient(circle at 44% 44%, #2b1f4f 0%, #131626 56%, #070912 100%);
+  --edge-fog: rgba(5, 6, 14, 0.84);
+  --board-spotlight: rgba(255, 79, 163, 0.16);
+  --bg-pattern-dot: rgba(255, 95, 180, 0.06);
+
+  --ink-border: rgba(8, 10, 20, 0.65);
+  --ink-shadow: #05060b;
+  --bezel-outer: #202440;
+  --bezel-lip: #0c0f1e;
+
+  --surface: #1b1f38;
+  --surface-muted: #14172b;
+  --surface-soft: #2b3154;
+  --lip-card: #090b16;
+  --lip-subtle: #111426;
+
+  --danger-bg: #3b122b;
+  --danger-lip: #7a1c52;
+  --danger-ink: #ff70b8;
+
+  --accent-warm-bg: #3b2436;
+  --accent-warm-lip: #9c3876;
+
+  --ink-strong: #f6f2ff;
+  --ink-muted: #b0a8d1;
+  --ink-soft: #78729e;
+
+  --sq-light: #3c8ea8;
+  --sq-dark: #4f2c66;
+  --sq-last-light: #ff5ca8;
+  --sq-last-dark: #ff8c5a;
+  --sq-selected-light: #ff4fa3;
+  --sq-selected-dark: #d9267d;
+  --sq-check: #ff3864;
+
+  --slab-top: #1c243b;
+  --slab-side-1: #482359;
+  --slab-side-2: #101324;
+  --slab-rim: #ff4fa3;
+  --slab-glow: rgba(255, 79, 163, 0.36);
+  --slab-blueprint: rgba(34, 211, 238, 0.3);
+  --board-frame: #1c243b;
+  --board-lip: #090b14;
+  --coord-on-light: #e6fbff;
+  --coord-on-dark: #f7c7ff;
+  --move-indicator: rgba(255, 255, 255, 0.44);
+
+  --duo-green: #22d3ee;
+  --duo-green-hover: #52e2f7;
+  --duo-green-lip: #0e8699;
+  --duo-blue: #ff4fa3;
+  --duo-blue-hover: #ff70b5;
+  --duo-blue-lip: #b5246b;
+  --duo-red: #ff3864;
+  --duo-red-lip: #ad1839;
+  --duo-gold: #ffbe3b;
+  --duo-gold-lip: #b57b09;
+
+  --tray-white-bg: #222845;
+  --tray-white-lip: #0a0c18;
+  --tray-black-bg: #121526;
+  --tray-black-lip: #06070f;
+
+  --turn-for-white-bg: #151a2e;
+  --turn-for-white-lip: #060812;
+  --turn-for-black-bg: #f6f2ff;
+  --turn-for-black-lip: #78729e;
+
+  --arrow-best: #22d3ee;
+  --arrow-best-glow: rgba(34, 211, 238, 0.94);
+  --arrow-exc: #ff4fa3;
+  --arrow-exc-glow: rgba(255, 79, 163, 0.94);
+}
+
+/* ── Iceland Tactics (Carved Stone & Ice Tabletop + Atmospheric Edge Fog!) ── */
+[data-theme='iceland-tactics'] {
+  --bg-page: #1d2221;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #394440 0%, #1d2221 56%, #0c0e0e 100%);
+  --edge-fog: rgba(8, 10, 10, 0.84);
+  --board-spotlight: rgba(145, 195, 224, 0.16);
+  --bg-pattern-dot: rgba(220, 235, 240, 0.045);
+
+  --ink-border: rgba(22, 24, 26, 0.55);
+  --ink-shadow: #121417;
+  --bezel-outer: #cfc7b5;
+  --bezel-lip: #756e60;
+
+  --surface: #ece6d8;
+  --surface-muted: #ded7c6;
+  --surface-soft: #cdc5b2;
+  --lip-card: #8c8473;
+  --lip-subtle: #b8b09e;
+
+  --danger-bg: #fde8e6;
+  --danger-lip: #bf837e;
+  --danger-ink: #b91c1c;
+
+  --accent-warm-bg: #ffe7a8;
+  --accent-warm-lip: #b58d2a;
+
+  --ink-strong: #1e2124;
+  --ink-muted: #4d5359;
+  --ink-soft: #71787d;
+
+  --sq-light: #e5ded0;
+  --sq-dark: #c9c0ac;
+  --sq-last-light: #a5d1eb;
+  --sq-last-dark: #74a9c9;
+  --sq-selected-light: #e8726f;
+  --sq-selected-dark: #c93434;
+  --sq-check: #c92a2a;
+
+  --slab-top: #d8d1c0;
+  --slab-side-1: #8c8576;
+  --slab-side-2: #4f4a40;
+  --slab-rim: #c93434;
+  --slab-glow: rgba(111, 164, 196, 0.28);
+  --slab-blueprint: rgba(201, 52, 52, 0.28);
+  --board-frame: #d8d1c0;
+  --board-lip: #5e584d;
+  --coord-on-light: #696254;
+  --coord-on-dark: #4f493e;
+  --move-indicator: rgba(30, 33, 36, 0.34);
+
+  --duo-green: #3888b3;
+  --duo-green-hover: #4ea0cc;
+  --duo-green-lip: #205c7d;
+  --duo-blue: #c93434;
+  --duo-blue-hover: #db4646;
+  --duo-blue-lip: #8c1e1e;
+  --duo-red: #c93434;
+  --duo-red-lip: #8c1e1e;
+  --duo-gold: #e0b241;
+  --duo-gold-lip: #9e7818;
+
+  --tray-white-bg: #ebe4d5;
+  --tray-white-lip: #807868;
+  --tray-black-bg: #262d32;
+  --tray-black-lip: #101316;
+
+  --turn-for-white-bg: #20252a;
+  --turn-for-white-lip: #0c0e11;
+  --turn-for-black-bg: #ebe4d5;
+  --turn-for-black-lip: #807868;
+
+  --arrow-best: #2b8cc4;
+  --arrow-best-glow: rgba(43, 140, 196, 0.9);
+  --arrow-exc: #c93434;
+  --arrow-exc-glow: rgba(201, 52, 52, 0.9);
+}
+
+/* ── Christmas Vibe ── */
 [data-theme='christmas-vibe'] {
-  --bg-page: #f5ede0;
-  --bg-gradient: radial-gradient(circle at 20% 14%, #fffaf0 0%, #f3e8d6 58%, #e4d4be 100%);
-  --surface: #fffbf4;
-  --surface-muted: #f5ece0;
-  --surface-soft: #e9ddcc;
-  --lip-card: #cbb79c;
-  --lip-subtle: #ddcbb3;
+  --bg-page: #4d1318;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #7d2028 0%, #4d1318 56%, #24070a 100%);
+  --edge-fog: rgba(20, 4, 6, 0.8);
+  --board-spotlight: rgba(255, 212, 110, 0.16);
+  --bg-pattern-dot: rgba(255, 224, 130, 0.055);
+
+  --ink-border: rgba(24, 10, 10, 0.55);
+  --ink-shadow: #170809;
+  --bezel-outer: #f5ebd4;
+  --bezel-lip: #8c7656;
+
+  --surface: #fbf3e2;
+  --surface-muted: #efe3ca;
+  --surface-soft: #dfd0b0;
+  --lip-card: #9e8a66;
+  --lip-subtle: #c9b592;
 
   --danger-bg: #fdeaea;
-  --danger-lip: #e3a7ad;
-  --danger-ink: #a61626;
+  --danger-lip: #c9868c;
+  --danger-ink: #b91c1c;
 
-  --accent-warm-bg: #ffefc2;
-  --accent-warm-lip: #c9920e;
+  --accent-warm-bg: #ffeaa3;
+  --accent-warm-lip: #c28e10;
 
-  --ink-strong: #1e3326;
-  --ink-muted: #566a5c;
-  --ink-soft: #859689;
+  --ink-strong: #1e2d23;
+  --ink-muted: #4b5e50;
+  --ink-soft: #75877a;
 
-  --sq-light: #fbf4e6;
-  --sq-dark: #215e3d;
-  --sq-last-light: #f4d36a;
-  --sq-last-dark: #c9383c;
-  --sq-selected-light: #ffe072;
-  --sq-selected-dark: #d94c4c;
-  --board-frame: #1f4d34;
-  --board-lip: #102e1e;
-  --coord-on-light: #215e3d;
-  --coord-on-dark: #fbf4e6;
-  --move-indicator: rgba(24, 48, 34, 0.28);
+  --sq-light: #fbf1dc;
+  --sq-dark: #246842;
+  --sq-last-light: #ffd85e;
+  --sq-last-dark: #d9383c;
+  --sq-selected-light: #ff7068;
+  --sq-selected-dark: #c9262e;
+  --sq-check: #d92638;
 
-  --duo-green: #1e7a46;
-  --duo-green-hover: #259154;
-  --duo-green-lip: #124f2c;
-  --duo-blue: #d1303a;
-  --duo-blue-hover: #e03c46;
-  --duo-blue-lip: #961b23;
+  --slab-top: #f2e5c9;
+  --slab-side-1: #1f5c3a;
+  --slab-side-2: #0e2e1c;
+  --slab-rim: #f5c238;
+  --slab-glow: rgba(245, 194, 56, 0.28);
+  --slab-blueprint: rgba(255, 214, 102, 0.28);
+  --board-frame: #f2e5c9;
+  --board-lip: #695a43;
+  --coord-on-light: #1e5937;
+  --coord-on-dark: #fbf1dc;
+  --move-indicator: rgba(22, 30, 22, 0.3);
+
+  --duo-green: #229954;
+  --duo-green-hover: #2eb065;
+  --duo-green-lip: #146134;
+  --duo-blue: #d9303b;
+  --duo-blue-hover: #ed424e;
+  --duo-blue-lip: #911820;
   --duo-red: #d92638;
-  --duo-red-lip: #941320;
-  --duo-gold: #f5b818;
-  --duo-gold-lip: #bd8604;
+  --duo-red-lip: #8c131f;
+  --duo-gold: #f5c238;
+  --duo-gold-lip: #b5860d;
 
-  --tray-white-bg: #fffbf4;
-  --tray-white-lip: #c8b59b;
-  --tray-black-bg: #1c3d2d;
-  --tray-black-lip: #0d2117;
+  --tray-white-bg: #faf0da;
+  --tray-white-lip: #8c7858;
+  --tray-black-bg: #1d402c;
+  --tray-black-lip: #0c1f14;
 
-  --turn-for-white-bg: #1a3327;
-  --turn-for-white-lip: #0c1a13;
-  --turn-for-black-bg: #fffbf4;
-  --turn-for-black-lip: #cbb79c;
+  --turn-for-white-bg: #1c3a29;
+  --turn-for-white-lip: #0a1710;
+  --turn-for-black-bg: #faf0da;
+  --turn-for-black-lip: #8c7858;
 
   --arrow-best: #27a3ff;
   --arrow-best-glow: rgba(39, 163, 255, 0.9);
