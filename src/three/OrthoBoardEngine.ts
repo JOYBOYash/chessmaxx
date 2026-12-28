@@ -22,11 +22,11 @@ export type CameraAngleMode = 'iso' | 'front';
 // Locked orthographic camera presets (zero manual orbit dragging; clean 180 deg turn flip!)
 const ISO_YAW = 0.64;
 const ISO_PITCH = 0.66;
-const ISO_FRUSTUM = 16.0;
+const ISO_FRUSTUM = 17.6;
 
 const FRONT_YAW = 0; // Straight-on classic chess angle keeping full 3D diorama!
 const FRONT_PITCH = 0.88;
-const FRONT_FRUSTUM = 13.6;
+const FRONT_FRUSTUM = 14.8;
 
 const CAM_DIST = 26;
 
@@ -221,12 +221,16 @@ export class OrthoBoardEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.98;
     container.appendChild(this.renderer.domElement);
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
+    // Pure flat stylized shading (zero IBL sheen or plastic specular glare!)
+    if ('environmentIntensity' in this.scene) {
+      (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 0;
+    }
 
     this.toonGrad = createToonGradientMap();
     this.setMats = createUniversalSetMaterials(pieceSetId, this.toonGrad);
@@ -253,10 +257,10 @@ export class OrthoBoardEngine {
   }
 
   private setupLights() {
-    this.hemi = new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.98);
+    this.hemi = new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 1.32);
     this.scene.add(this.hemi);
 
-    this.keyLight = new THREE.DirectionalLight(this.palette.keyColor, 1.55);
+    this.keyLight = new THREE.DirectionalLight(this.palette.keyColor, 1.15);
     this.keyLight.position.set(10, 18, 11);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { ChessBoard, type LastMoveInfo } from './components/ChessBoard';
 import { Ortho3DBoard } from './components/Ortho3DBoard';
 import type { CameraAngleMode, OrthoBoardPiece } from './three/OrthoBoardEngine';
 import { THEME_FX_PALETTES } from './three/orthoThemes';
@@ -42,7 +41,7 @@ import {
   type FxConfig,
   type MoveEffectKey,
 } from './utils/fxConfig';
-import { computeCaptured, getGameStatus } from './utils/gameHelpers';
+import { computeCaptured, getGameStatus, type LastMoveInfo } from './utils/gameHelpers';
 import { evaluatePlayedMove, type HintMoveOption, type MoveEvaluation } from './utils/moveEvaluator';
 import {
   evaluateMoveWithStockfish,
@@ -166,7 +165,7 @@ export default function App() {
   const [skin, setSkin] = useState<SkinSelection>(() => loadSkinSelection());
   const [draftSkin, setDraftSkin] = useState<SkinSelection>(() => loadSkinSelection());
   const [skinLabOpen, setSkinLabOpen] = useState(false);
-  const [skinLabTab, setSkinLabTab] = useState<SkinLabTab>('effects');
+  const [skinLabTab, setSkinLabTab] = useState<SkinLabTab>('themes');
   const [skinLabEffect, setSkinLabEffect] = useState<EffectKey>('best');
   const [draftFx, setDraftFx] = useState<FxConfig>(() => loadFxConfig());
   const [previewFxOverride, setPreviewFxOverride] = useState<FxConfig | null>(null);
@@ -242,6 +241,7 @@ export default function App() {
   const openSkinLab = () => {
     setDraftFx(cloneFxConfig(fxConfig));
     setDraftSkin({ ...skin });
+    setSkinLabTab('themes');
     setSkinLabOpen(true);
   };
 
@@ -1040,9 +1040,6 @@ export default function App() {
     [isBoardInteractive, getLegalMoves, handleMove],
   );
 
-  // Keep unused ChessBoard import satisfied without altering Solo logic
-  void ChessBoard;
-
   return (
     <PieceSetProvider value={activePieceSetId}>
     <main className="app-viewport">
@@ -1058,7 +1055,7 @@ export default function App() {
         />
       )}
 
-      {/* Falling & clashing pieces route transition */}
+      {/* Clean theme-aware route transition */}
       <RouteTransition
         active={routeTrans.active}
         seq={routeTrans.seq}
@@ -1067,7 +1064,7 @@ export default function App() {
 
       {/* Subtle fixed build version at top-left */}
       <div className="build-version-tag" aria-label="Build version">
-        version v.a.1
+        version v.a.0
       </div>
 
       {/* Full-screen dramatic FX layer (always renders during live Settings preview) */}
@@ -1185,10 +1182,9 @@ export default function App() {
           <div className="solo-hud-shell">
             {/* Minimal Floating Top HUD Bar (Compact Trays Left, Live Grade Center, Moves+Settings Right) */}
             <header className="solo-hud-top">
-              <div className="solo-trays-group" aria-label="Player scores and captured pieces">
+              <div className="solo-trays-group" aria-label="Player scores">
                 <FallenPile
                   owner={topOwner}
-                  tokens={topOwner === 'w' ? captured.whiteCaptured : captured.blackCaptured}
                   score={topOwner === 'w' ? captured.whiteScore : captured.blackScore}
                   advantage={topOwner === 'w' ? captured.whiteAdvantage : captured.blackAdvantage}
                   position="top"
@@ -1197,7 +1193,6 @@ export default function App() {
                 />
                 <FallenPile
                   owner={bottomOwner}
-                  tokens={bottomOwner === 'w' ? captured.whiteCaptured : captured.blackCaptured}
                   score={bottomOwner === 'w' ? captured.whiteScore : captured.blackScore}
                   advantage={bottomOwner === 'w' ? captured.whiteAdvantage : captured.blackAdvantage}
                   position="bottom"
@@ -1419,7 +1414,10 @@ export default function App() {
                     aria-label={cameraAngle === 'front' ? 'Switch to isometric view' : 'Switch to classic opposite view'}
                     title={cameraAngle === 'front' ? 'Isometric 3D View' : 'Classic Straight View'}
                   >
-                    <span className="angle-chip-text">{cameraAngle === 'front' ? '180' : 'ISO'}</span>
+                    <svg viewBox="0 0 24 24" className="action-icon-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
                   </button>
                   {gameMode === 'solo' && (
                     <button

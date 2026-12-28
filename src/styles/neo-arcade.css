@@ -218,21 +218,32 @@ body::after {
 }
 
 .skinlab-picker-list[aria-label='Board themes'] .skinlab-option-card {
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  text-align: center;
-  gap: 8px;
-  padding: 11px 9px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 8px 10px;
+  min-height: 0;
+  height: 54px;
 }
 
 .skinlab-picker-list[aria-label='Board themes'] .mini-board-swatch {
-  width: 50px;
-  height: 50px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
 }
 
 .skinlab-picker-list[aria-label='Board themes'] .skinlab-option-name {
-  font-size: 12.5px;
+  font-size: 12px;
+  line-height: 1.15;
+  flex: 1;
+}
+
+.skinlab-picker-list[aria-label='Board themes'] .skinlab-option-pill {
+  font-size: 9px;
+  padding: 2px 6px;
 }
 
 .skinlab-picker-list[aria-label='Piece sets'] .skinlab-option-card-set {
@@ -241,13 +252,36 @@ body::after {
 }
 
 .skinlab-picker-list[aria-label='Piece sets'] .mini-set-preview {
-  padding: 6px 4px;
-  gap: 2px;
+  padding: 4px 6px 2px;
+  gap: 0;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
 }
 
-.skinlab-picker-list[aria-label='Piece sets'] .mini-set-piece {
-  width: 36px;
-  height: 36px;
+.set-thumb-3d-img {
+  width: 100%;
+  height: 70px;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.set-thumb-fallback {
+  width: 100%;
+  height: 70px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.rt-logo-badge {
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
 }
 
 .skinlab-picker-list[aria-label='Piece sets'] .skinlab-option-name {
@@ -391,8 +425,8 @@ body::after {
 }
 
 .skinlab-picker-list[aria-label='Board themes'] .skinlab-option-card {
-  justify-content: space-between;
-  min-height: 116px;
+  justify-content: flex-start;
+  min-height: 0;
 }
 
 @media (max-width: 980px) {
@@ -560,17 +594,11 @@ body::after {
   flex-shrink: 0;
 }
 
-/* Compact ISO / 180 camera angle chip button */
+/* Camera angle toggle button */
 .btn-angle-toggle {
-  min-width: 44px;
-  padding: 0 8px;
-}
-
-.angle-chip-text {
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  line-height: 1;
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
 }
 
 /* ── Subtle Studio Elevation Across ALL Themes (zero ugly thick white box borders!) ── */
@@ -592,7 +620,138 @@ body::after {
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.44);
 }
 
-/* ── Full-Viewport Board-First Solo HUD (zero bulky sidebar wall!) ── */
+/* ── Individual Per-Theme HUD & Button Tokens (ALL 8 themes tailored cleanly!) ── */
+:root,
+[data-theme='classic-sunrise'] {
+  --hud-bar-bg: rgba(244, 236, 218, 0.9);
+  --hud-border: rgba(94, 78, 52, 0.22);
+  --hud-btn-bg: rgba(94, 78, 52, 0.1);
+  --hud-btn-hover: rgba(94, 78, 52, 0.2);
+  --hud-btn-text: #2a241a;
+  --hud-active-bg: #2f9e6f;
+  --hud-active-text: #ffffff;
+  --hud-resign-bg: #d4483d;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #2f9e6f;
+  --hud-leading-text: #ffffff;
+  --hud-popover-bg: rgba(248, 243, 232, 0.95);
+  --hud-popover-text: #262118;
+}
+
+[data-theme='modern-midnight'] {
+  --hud-bar-bg: rgba(15, 25, 45, 0.88);
+  --hud-border: rgba(118, 174, 255, 0.22);
+  --hud-btn-bg: rgba(118, 174, 255, 0.12);
+  --hud-btn-hover: rgba(118, 174, 255, 0.24);
+  --hud-btn-text: #e6f0ff;
+  --hud-active-bg: #38bdf8;
+  --hud-active-text: #061826;
+  --hud-resign-bg: #e11d48;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #2596f3;
+  --hud-leading-text: #ffffff;
+  --hud-popover-bg: rgba(15, 25, 45, 0.96);
+  --hud-popover-text: #e6f0ff;
+}
+
+[data-theme='anime'] {
+  --hud-bar-bg: rgba(44, 20, 42, 0.9);
+  --hud-border: rgba(255, 122, 162, 0.34);
+  --hud-btn-bg: rgba(255, 255, 255, 0.11);
+  --hud-btn-hover: rgba(255, 122, 162, 0.28);
+  --hud-btn-text: #fff0f5;
+  --hud-active-bg: #ff7aa2;
+  --hud-active-text: #240b18;
+  --hud-resign-bg: #e11d48;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #06b6d4;
+  --hud-leading-text: #062129;
+  --hud-popover-bg: rgba(38, 16, 36, 0.96);
+  --hud-popover-text: #fff0f5;
+}
+
+[data-theme='manga'],
+[data-theme='manga-ink'] {
+  --hud-bar-bg: rgba(14, 16, 22, 0.92);
+  --hud-border: rgba(248, 250, 252, 0.26);
+  --hud-btn-bg: rgba(248, 250, 252, 0.12);
+  --hud-btn-hover: rgba(248, 250, 252, 0.24);
+  --hud-btn-text: #f8fafc;
+  --hud-active-bg: #f8fafc;
+  --hud-active-text: #08090c;
+  --hud-resign-bg: #e11d48;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #f8fafc;
+  --hud-leading-text: #08090c;
+  --hud-popover-bg: rgba(14, 16, 22, 0.97);
+  --hud-popover-text: #f8fafc;
+}
+
+[data-theme='cartoon'] {
+  --hud-bar-bg: rgba(255, 245, 214, 0.94);
+  --hud-border: rgba(224, 123, 57, 0.34);
+  --hud-btn-bg: rgba(30, 77, 107, 0.1);
+  --hud-btn-hover: rgba(224, 123, 57, 0.24);
+  --hud-btn-text: #1b2f3d;
+  --hud-active-bg: #e07b39;
+  --hud-active-text: #ffffff;
+  --hud-resign-bg: #e63946;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #2ec4b6;
+  --hud-leading-text: #072926;
+  --hud-popover-bg: rgba(255, 248, 224, 0.97);
+  --hud-popover-text: #1b2f3d;
+}
+
+[data-theme='synth-neon'] {
+  --hud-bar-bg: rgba(20, 16, 40, 0.9);
+  --hud-border: rgba(34, 211, 238, 0.3);
+  --hud-btn-bg: rgba(255, 79, 163, 0.14);
+  --hud-btn-hover: rgba(34, 211, 238, 0.24);
+  --hud-btn-text: #f5f3ff;
+  --hud-active-bg: #22d3ee;
+  --hud-active-text: #07161e;
+  --hud-resign-bg: #ff2e63;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #ff4fa3;
+  --hud-leading-text: #ffffff;
+  --hud-popover-bg: rgba(18, 15, 36, 0.96);
+  --hud-popover-text: #f5f3ff;
+}
+
+[data-theme='iceland-tactics'] {
+  --hud-bar-bg: rgba(26, 32, 34, 0.88);
+  --hud-border: rgba(215, 207, 190, 0.24);
+  --hud-btn-bg: rgba(215, 207, 190, 0.12);
+  --hud-btn-hover: rgba(122, 184, 223, 0.26);
+  --hud-btn-text: #f2ede2;
+  --hud-active-bg: #2b8cc4;
+  --hud-active-text: #ffffff;
+  --hud-resign-bg: #cf3232;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #2b8cc4;
+  --hud-leading-text: #ffffff;
+  --hud-popover-bg: rgba(24, 30, 32, 0.96);
+  --hud-popover-text: #f2ede2;
+}
+
+[data-theme='christmas-vibe'] {
+  --hud-bar-bg: rgba(24, 52, 36, 0.9);
+  --hud-border: rgba(245, 194, 56, 0.34);
+  --hud-btn-bg: rgba(245, 194, 56, 0.14);
+  --hud-btn-hover: rgba(245, 194, 56, 0.28);
+  --hud-btn-text: #fbf1dc;
+  --hud-active-bg: #f5c238;
+  --hud-active-text: #2a1c00;
+  --hud-resign-bg: #d92638;
+  --hud-resign-text: #ffffff;
+  --hud-leading-bg: #279e5b;
+  --hud-leading-text: #ffffff;
+  --hud-popover-bg: rgba(20, 44, 30, 0.96);
+  --hud-popover-text: #fbf1dc;
+}
+
+/* ── Full-Viewport Board-First Solo HUD (zero clipped corners, zero bulky wall!) ── */
 .stage-solo-fullscreen {
   display: block;
   width: 100vw;
@@ -605,15 +764,14 @@ body::after {
   position: relative;
   width: 100%;
   height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
 }
 
+/* Full-bleed edge-to-edge WebGL canvas so zooming NEVER hits a narrow box wall! */
 .solo-board-hero {
   position: fixed;
-  inset: 58px 0 64px 0;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -621,8 +779,8 @@ body::after {
 }
 
 .solo-board-hero .ortho3d-shell {
-  width: min(100vw, 1180px);
-  height: 100%;
+  width: 100vw;
+  height: 100dvh;
 }
 
 /* Floating compact top HUD row */
@@ -652,17 +810,17 @@ body::after {
   flex-wrap: nowrap;
 }
 
-/* Ultra-compact carved player tray chips matching the board's exact aesthetic */
+/* Ultra-compact carved player score chips matching the board's exact aesthetic */
 .solo-trays-group .pile-tray {
   width: auto;
   min-width: 0;
-  max-width: 240px;
+  max-width: 160px;
   height: 40px;
   min-height: 40px;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
+  gap: 6px;
+  padding: 4px 8px 4px 6px;
   border-radius: 999px;
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -672,17 +830,48 @@ body::after {
 }
 
 .solo-trays-group .pile-owner-white {
-  background: rgba(242, 244, 247, 0.9);
+  background: rgba(242, 244, 247, 0.94);
   border-left: 3px solid var(--slab-rim);
 }
 
 .solo-trays-group .pile-owner-black {
-  background: rgba(18, 22, 30, 0.86);
+  background: rgba(20, 24, 34, 0.9);
   border-left: 3px solid var(--slab-rim);
 }
 
+/* Fix white-on-white score pill bug across ALL 8 themes! */
+.solo-trays-group .pile-owner-white .tray-score-header:not(.header-leading) {
+  background: rgba(16, 24, 38, 0.08);
+}
+
+.solo-trays-group .pile-owner-white .tray-score-header:not(.header-leading) .tray-multiplier {
+  color: #161f2b !important;
+}
+
+.solo-trays-group .pile-owner-black .tray-score-header:not(.header-leading) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.solo-trays-group .pile-owner-black .tray-score-header:not(.header-leading) .tray-multiplier {
+  color: #f8fafc !important;
+}
+
+.solo-trays-group .tray-score-header.header-leading {
+  background: var(--hud-leading-bg) !important;
+  box-shadow: none;
+}
+
+.solo-trays-group .tray-score-header.header-leading .tray-multiplier,
+.solo-trays-group .tray-score-header.header-leading .tray-lead-tag {
+  color: var(--hud-leading-text) !important;
+}
+
+.solo-trays-group .tray-lead-tag {
+  background: rgba(0, 0, 0, 0.18);
+}
+
 .solo-trays-group .pile-turn-active {
-  box-shadow: 0 0 0 2px var(--duo-green), 0 8px 22px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 0 0 2px var(--hud-active-bg), 0 8px 22px rgba(0, 0, 0, 0.42);
   opacity: 1;
 }
 
@@ -703,30 +892,19 @@ body::after {
   font-size: 16px;
 }
 
-.solo-trays-group .broken-grid {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-  min-height: 0;
-  padding: 0;
-}
-
 .solo-trays-group .pile-owner-emblem {
-  width: 22px;
-  height: 22px;
-  min-height: 0;
-}
-
-.solo-trays-group .broken-slot {
   width: 26px;
   height: 26px;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.solo-trays-group .broken-count-badge {
-  font-size: 9px;
-  min-width: 13px;
-  height: 13px;
+.solo-trays-group .pile-emblem-svg {
+  width: 24px;
+  height: 24px;
 }
 
 /* Compact live move grade toast at top-center */
@@ -772,6 +950,26 @@ body::after {
   position: relative;
 }
 
+.solo-moves-btn,
+.solo-hud-right .icon-btn {
+  background: var(--hud-bar-bg);
+  color: var(--hud-btn-text);
+  border: 1px solid var(--hud-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(12px);
+}
+
+.solo-moves-btn:hover,
+.solo-hud-right .icon-btn:hover {
+  background: var(--hud-btn-hover);
+  color: var(--hud-btn-text);
+}
+
+.solo-moves-btn.btn-guidance-active {
+  background: var(--hud-active-bg);
+  color: var(--hud-active-text);
+}
+
 .solo-moves-btn {
   width: auto;
   padding: 0 11px;
@@ -790,25 +988,118 @@ body::after {
   position: absolute;
   top: 46px;
   right: 0;
-  width: 248px;
-  max-height: 310px;
+  width: 256px;
+  max-height: 316px;
   overflow-y: auto;
-  padding: 10px;
+  overflow-x: hidden;
+  padding: 8px 6px 8px 8px;
   border-radius: 16px;
-  background: rgba(14, 18, 26, 0.9);
+  background: var(--hud-popover-bg);
+  color: var(--hud-popover-text);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--hud-border);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
   z-index: 30;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 
-/* Floating compact bottom pill dock (zero button overflow!) */
+.solo-moves-popover::-webkit-scrollbar {
+  width: 6px;
+}
+
+.solo-moves-popover::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+
+.solo-moves-popover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+.solo-moves-popover::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.solo-moves-popover::-webkit-scrollbar-button {
+  display: none;
+  height: 0;
+  width: 0;
+}
+
+.solo-moves-popover .moves-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.solo-moves-popover .move-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.solo-moves-popover .move-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.solo-moves-popover .moves-empty {
+  color: var(--hud-popover-text);
+  opacity: 0.72;
+  padding: 18px 10px;
+  font-size: 13px;
+}
+
+.solo-moves-popover .move-num {
+  color: var(--hud-popover-text);
+  opacity: 0.56;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-right: 4px;
+}
+
+.solo-moves-popover .move-san {
+  color: var(--hud-popover-text);
+  padding: 4px 7px;
+  border-radius: 8px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms ease;
+}
+
+.solo-moves-popover .move-san:hover:not(.move-latest) {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.solo-moves-popover .move-latest {
+  background: var(--hud-active-bg);
+  color: var(--hud-active-text);
+  box-shadow: none;
+}
+
+.solo-moves-popover .move-grade-pip {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+/* Floating compact bottom pill dock (always visible, individually themed for ALL 8 themes!) */
 .solo-hud-bottom {
   position: fixed;
-  bottom: 14px;
+  bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 20;
+  z-index: 40;
   max-width: calc(100vw - 20px);
 }
 
@@ -818,10 +1109,10 @@ body::after {
   gap: 6px;
   padding: 6px 8px;
   border-radius: 999px;
-  background: rgba(14, 18, 26, 0.78);
+  background: var(--hud-bar-bg);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+  border: 1px solid var(--hud-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
 }
 
 .solo-dock-pill .btn-icon-action {
@@ -833,18 +1124,34 @@ body::after {
   flex-shrink: 0;
   border: none;
   box-shadow: none;
+  background: var(--hud-btn-bg);
+  color: var(--hud-btn-text);
+}
+
+.solo-dock-pill .btn-icon-action:hover:not(:disabled) {
+  background: var(--hud-btn-hover);
+  color: var(--hud-btn-text);
+}
+
+.solo-dock-pill .btn-icon-action:disabled {
+  opacity: 0.36;
+}
+
+.solo-dock-pill .btn-guidance-active {
+  background: var(--hud-active-bg) !important;
+  color: var(--hud-active-text) !important;
 }
 
 .solo-dock-pill .btn-angle-toggle {
-  width: auto;
-  min-width: 44px;
-  padding: 0 10px;
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
 }
 
 .solo-dock-sep {
   width: 1px;
   height: 22px;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--hud-border);
   margin: 0 2px;
 }
 
@@ -858,11 +1165,18 @@ body::after {
   box-shadow: none;
   white-space: nowrap;
   flex-shrink: 0;
+  background: var(--hud-btn-bg);
+  color: var(--hud-btn-text);
+}
+
+.btn-dock-text:hover {
+  background: var(--hud-btn-hover);
+  color: var(--hud-btn-text);
 }
 
 .btn-dock-resign {
-  background: #dc2626 !important;
-  color: #ffffff !important;
+  background: var(--hud-resign-bg) !important;
+  color: var(--hud-resign-text) !important;
 }
 
 .btn-dock-resign:hover {

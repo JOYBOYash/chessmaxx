@@ -83,12 +83,12 @@ export function createWoodTexture(opts: {
  * Generates a 3-band crisp cel-shading ramp for Anime / Cartoon MeshToonMaterial.
  */
 export function createToonGradientMap(): THREE.DataTexture {
+  // Clean 2-band flat stylized illustration ramp (soft shadow + crisp lit face, zero shiny glare!)
   const data = new Uint8Array([
-    92, 92, 92, 255,
-    182, 182, 182, 255,
+    168, 168, 168, 255,
     255, 255, 255, 255,
   ]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(data, 2, 1, THREE.RGBAFormat);
   tex.colorSpace = THREE.NoColorSpace;
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
@@ -155,7 +155,6 @@ export function createGlowDiscTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-
 
 /**
  * Generates a high-contrast monochrome digital circuit-board tabletop texture for Manga style.
@@ -555,5 +554,73 @@ export function createFactionBaseTexture(
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Generates crisp vertical carnival big-top stripes for the Circus piece set.
+ */
+export function createCircusStripeTexture(
+  stripeA: string,
+  stripeB: string,
+  stripes = 8,
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const w = size / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 === 0 ? stripeA : stripeB;
+    ctx.fillRect(i * w, 0, w + 0.5, size);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  ctx.fillRect(0, size - 16, size, 16);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Generates a subtle tactile carved/brushed grain texture layered onto stylized pieces
+ * so solids feel crafted rather than plain untextured flats.
+ */
+export function createCraftGrainTexture(
+  baseHex: string,
+  lineHex: string,
+  seed = 5,
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = lineHex;
+  ctx.globalAlpha = 0.16;
+  for (let i = 0; i < 42; i++) {
+    const y = hash(i * 7 + seed) * size;
+    ctx.lineWidth = 1 + hash(i * 3) * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.quadraticCurveTo(size * 0.5, y + (hash(i * 11) - 0.5) * 14, size, y + (hash(i * 13) - 0.5) * 8);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.1;
+  ctx.fillStyle = lineHex;
+  for (let i = 0; i < 160; i++) {
+    ctx.fillRect(hash(i * 17 + seed) * size, hash(i * 19 + seed) * size, 3, 1.5);
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }

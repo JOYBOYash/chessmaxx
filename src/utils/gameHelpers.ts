@@ -1,4 +1,5 @@
 import type { Chess, Color, PieceSymbol, Square } from 'chess.js';
+import type { MoveEvaluation } from './moveEvaluator';
 
 export const PIECE_VALUES: Record<PieceSymbol, number> = {
   p: 1,
@@ -8,6 +9,17 @@ export const PIECE_VALUES: Record<PieceSymbol, number> = {
   q: 9,
   k: 0,
 };
+
+export interface LastMoveInfo {
+  from: Square;
+  to: Square;
+  moveNumber: number;
+  animSeq: number;
+  shouldAnimate: boolean;
+  isCapture: boolean;
+  evaluation?: MoveEvaluation;
+  capturedPiece?: { type: PieceSymbol; color: Color };
+}
 
 export interface CapturedToken {
   id: string;

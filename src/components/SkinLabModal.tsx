@@ -17,10 +17,10 @@ import {
   type ThemeId,
 } from '../config/skins';
 import { ActionButton } from './ActionButton';
-import { ChessPiece } from './ChessPiece';
 import { EffectActionIcons, EffectControls } from './EffectControls';
+import { SetPreviewThumb } from './SetPreviewThumb';
 
-export type SkinLabTab = 'effects' | 'themes' | 'sets';
+export type SkinLabTab = 'themes' | 'sets' | 'effects';
 
 interface SkinLabModalProps {
   open: boolean;
@@ -113,17 +113,8 @@ export const SkinLabModal: React.FC<SkinLabModalProps> = ({
           </ActionButton>
         </div>
 
-        {/* Clean 3-tab switcher */}
+        {/* Clean 3-tab switcher: Themes default first, Sets second, Effects last */}
         <div className="skinlab-tabs" role="tablist" aria-label="Skin Lab sections">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'effects'}
-            className={`settings-tab-btn${activeTab === 'effects' ? ' tab-active' : ''}`}
-            onClick={() => onTabChange('effects')}
-          >
-            Effects
-          </button>
           <button
             type="button"
             role="tab"
@@ -141,6 +132,15 @@ export const SkinLabModal: React.FC<SkinLabModalProps> = ({
             onClick={() => onTabChange('sets')}
           >
             Sets
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'effects'}
+            className={`settings-tab-btn${activeTab === 'effects' ? ' tab-active' : ''}`}
+            onClick={() => onTabChange('effects')}
+          >
+            Effects
           </button>
         </div>
 
@@ -243,10 +243,7 @@ export const SkinLabModal: React.FC<SkinLabModalProps> = ({
                     onClick={() => onSelectPieceSet(setMeta.id)}
                   >
                     <div className="mini-set-preview" aria-hidden="true">
-                      <ChessPiece type="k" color="w" pieceSet={setMeta.id} className="mini-set-piece" />
-                      <ChessPiece type="q" color="b" pieceSet={setMeta.id} className="mini-set-piece" />
-                      <ChessPiece type="n" color="w" pieceSet={setMeta.id} className="mini-set-piece" />
-                      <ChessPiece type="r" color="b" pieceSet={setMeta.id} className="mini-set-piece" />
+                      <SetPreviewThumb setId={setMeta.id} themeId={draftThemeId} />
                     </div>
                     <div className="skinlab-option-row">
                       <span className="skinlab-option-name">{setMeta.name}</span>

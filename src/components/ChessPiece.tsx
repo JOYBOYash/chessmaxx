@@ -4,6 +4,7 @@ import type { PieceSetId } from '../config/skins';
 import { usePieceSet } from '../context/PieceSetContext';
 import { AnimePiece } from './pieces/AnimePieces';
 import { CartoonPiece } from './pieces/CartoonPieces';
+import { CircusPiece } from './pieces/CircusPieces';
 import { DriftwoodPiece } from './pieces/DriftwoodPieces';
 import { HohohoPiece } from './pieces/HohohoPieces';
 import { MangaPiece } from './pieces/MangaPieces';
@@ -50,6 +51,9 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
   if (resolvedSet === 'driftwood') {
     return <DriftwoodPiece type={type} color={color} className={className} />;
   }
+  if (resolvedSet === 'circus') {
+    return <CircusPiece type={type} color={color} className={className} />;
+  }
 
   const id = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
   const isW = color === 'w';
@@ -60,49 +64,49 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
 
   const pal = isW
     ? {
-        stroke: '#7E96AB',
+        stroke: '#38752D',
         strokeW: 2.2,
-        bodyTop: '#F8FBFE',
-        bodyMid: '#DCE7F1',
-        bodyLow: '#A8BDD0',
-        headHi: '#FFFFFF',
-        headMid: '#E8F0F8',
-        headLow: '#AEC2D4',
-        lowerBand: '#A8BDD0',
-        lowerLip: '#EBF2F8',
-        cavityTop: '#6B8296',
-        cavityLow: '#9BB1C4',
+        bodyTop: '#F9F4E3',
+        bodyMid: '#F0E9CE',
+        bodyLow: '#D9CEAB',
+        headHi: '#FFFBF0',
+        headMid: '#F2EBD2',
+        headLow: '#CFC4A0',
+        lowerBand: '#58A846',
+        lowerLip: '#78C764',
+        cavityTop: '#38752D',
+        cavityLow: '#58A846',
         shine: '#FFFFFF',
-        shineOp: 0.94,
-        notch: '#6E859A',
-        jewel: '#FFFFFF',
-        jewelRing: '#92A9BD',
-        ground: 'rgba(22, 42, 22, 0.22)',
-        innerLine: '#7E96AB',
-        innerLineOp: 0.42,
+        shineOp: 0.72,
+        notch: '#38752D',
+        jewel: '#67B556',
+        jewelRing: '#26521E',
+        ground: 'rgba(22, 42, 22, 0.2)',
+        innerLine: '#38752D',
+        innerLineOp: 0.48,
       }
     : {
-        // Refined obsidian-slate 3D palette matching White's exact clean stroke weight!
-        stroke: '#19222B',
+        // Deep forest-slate & mint-sage Classic Staunton matching the 3D board!
+        stroke: '#14211B',
         strokeW: 2.2,
-        bodyTop: '#637687',
-        bodyMid: '#3B4B59',
-        bodyLow: '#1F2932',
-        headHi: '#748899',
-        headMid: '#415261',
-        headLow: '#202A34',
-        lowerBand: '#1A232B',
-        lowerLip: '#526576',
-        cavityTop: '#11181E',
-        cavityLow: '#26333E',
-        shine: '#D5E4F0',
-        shineOp: 0.34,
-        notch: '#151E26',
-        jewel: '#889FB2',
-        jewelRing: '#172028',
-        ground: 'rgba(10, 20, 12, 0.30)',
-        innerLine: '#6F8496',
-        innerLineOp: 0.32,
+        bodyTop: '#3E5C4E',
+        bodyMid: '#273C33',
+        bodyLow: '#182620',
+        headHi: '#4C705F',
+        headMid: '#2A4036',
+        headLow: '#192922',
+        lowerBand: '#80D169',
+        lowerLip: '#9BE087',
+        cavityTop: '#111C17',
+        cavityLow: '#2E473B',
+        shine: '#C6F2B8',
+        shineOp: 0.28,
+        notch: '#80D169',
+        jewel: '#80D169',
+        jewelRing: '#111C17',
+        ground: 'rgba(10, 20, 12, 0.28)',
+        innerLine: '#80D169',
+        innerLineOp: 0.36,
       };
 
   const defs = (

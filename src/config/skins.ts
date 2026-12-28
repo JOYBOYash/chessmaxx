@@ -14,7 +14,8 @@ export type PieceSetId =
   | 'manga'
   | 'cartoon'
   | 'hohoho'
-  | 'driftwood';
+  | 'driftwood'
+  | 'circus';
 
 export interface ThemeMeta {
   id: ThemeId;
@@ -35,50 +36,50 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'classic-sunrise',
     name: 'Classic Sunrise',
-    swatch: ['#f6e7bd', '#c9ae72', '#2d5c50', '#d96348'],
-    lipColor: '#1a332d',
+    swatch: ['#f7f0d9', '#7fa866', '#2e4a38', '#d97236'],
+    lipColor: '#1a2e22',
   },
   {
     id: 'modern-midnight',
     name: 'Modern Midnight',
-    swatch: ['#dce6f7', '#354f7a', '#132852', '#38bdf8'],
-    lipColor: '#0a1428',
+    swatch: ['#dbe6f5', '#2d4c7c', '#0a1426', '#38bdf8'],
+    lipColor: '#060c18',
   },
   {
     id: 'anime',
     name: 'Anime',
-    swatch: ['#eef4ff', '#6c7cc4', '#262145', '#ff6fa3'],
-    lipColor: '#15122b',
+    swatch: ['#ffeaf1', '#a84e79', '#2d142c', '#ff7aa2'],
+    lipColor: '#1c0b1c',
   },
   {
     id: 'manga',
     name: 'Manga',
-    swatch: ['#f5f7fa', '#1e222b', '#8d96a6', '#07080c'],
-    lipColor: '#050608',
+    swatch: ['#ffffff', '#17191f', '#8d96a6', '#07080a'],
+    lipColor: '#040507',
   },
   {
     id: 'cartoon',
     name: 'Cartoon',
-    swatch: ['#fff4de', '#55a655', '#2a5a44', '#ffd02a'],
-    lipColor: '#1a3a2b',
+    swatch: ['#fff5d6', '#e07b39', '#1e4d6b', '#ffd02a'],
+    lipColor: '#112e42',
   },
   {
     id: 'synth-neon',
     name: 'Synth Neon',
-    swatch: ['#3c8ea8', '#5b3078', '#ff4fa3', '#151829'],
-    lipColor: '#090b14',
+    swatch: ['#3b2a66', '#70266e', '#22d3ee', '#ff2e93'],
+    lipColor: '#0c0417',
   },
   {
     id: 'iceland-tactics',
     name: 'Iceland Tactics',
-    swatch: ['#dfd8c7', '#bdb49f', '#c93434', '#5c8fb0'],
-    lipColor: '#22242a',
+    swatch: ['#ded8c9', '#9e9788', '#cf3232', '#5c8fb0'],
+    lipColor: '#1b2224',
   },
   {
     id: 'christmas-vibe',
     name: 'Christmas Vibe',
-    swatch: ['#fbf1dc', '#246842', '#6e1920', '#f5c238'],
-    lipColor: '#2b0b0e',
+    swatch: ['#faf0d7', '#1f633e', '#3b0d12', '#f5c238'],
+    lipColor: '#24070a',
   },
 ];
 
@@ -89,6 +90,7 @@ export const PIECE_SETS: PieceSetMeta[] = [
   { id: 'cartoon', name: 'Cartoon' },
   { id: 'hohoho', name: 'Hohoho' },
   { id: 'driftwood', name: 'Driftwood' },
+  { id: 'circus', name: 'Circus' },
 ];
 
 export interface SkinSelection {
@@ -123,7 +125,8 @@ export function isPieceSetId(value: unknown): value is PieceSetId {
     value === 'manga' ||
     value === 'cartoon' ||
     value === 'hohoho' ||
-    value === 'driftwood'
+    value === 'driftwood' ||
+    value === 'circus'
   );
 }
 

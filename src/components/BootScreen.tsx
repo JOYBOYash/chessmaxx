@@ -1,28 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import type { Color, PieceSymbol } from 'chess.js';
-import { ChessPiece } from './ChessPiece';
 
 interface BootScreenProps {
   onDone: () => void;
   wordmark: React.ReactNode;
 }
-
-const BOOT_FALLERS: Array<{
-  type: PieceSymbol;
-  color: Color;
-  left: string;
-  delay: string;
-  duration: string;
-  rot: string;
-  size: number;
-}> = [
-  { type: 'n', color: 'w', left: '10%', delay: '0s', duration: '2.8s', rot: '-24deg', size: 64 },
-  { type: 'r', color: 'b', left: '24%', delay: '0.5s', duration: '3.1s', rot: '22deg', size: 58 },
-  { type: 'b', color: 'w', left: '40%', delay: '1.1s', duration: '2.9s', rot: '-18deg', size: 56 },
-  { type: 'q', color: 'b', left: '62%', delay: '0.3s', duration: '3.2s', rot: '26deg', size: 68 },
-  { type: 'k', color: 'w', left: '78%', delay: '0.9s', duration: '3s', rot: '-20deg', size: 66 },
-  { type: 'p', color: 'b', left: '90%', delay: '1.4s', duration: '2.7s', rot: '28deg', size: 52 },
-];
 
 export const BootScreen: React.FC<BootScreenProps> = ({ onDone, wordmark }) => {
   const [leaving, setLeaving] = useState(false);
@@ -50,7 +31,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onDone, wordmark }) => {
       aria-live="polite"
       aria-label="Loading Chess Maxx"
     >
-      <div className="build-version-tag">version v.a.1</div>
+      <div className="build-version-tag">version v.a.0</div>
 
       {/* Theme-matched ambient glow behind logo */}
       <div className="boot-ambient-orb" aria-hidden="true" />
@@ -69,26 +50,6 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onDone, wordmark }) => {
             />
           );
         })}
-      </div>
-
-      {/* Smooth falling chess pieces using the active piece set & theme */}
-      <div className="boot-fallers" aria-hidden="true">
-        {BOOT_FALLERS.map((p, idx) => (
-          <div
-            key={idx}
-            className="boot-faller"
-            style={{
-              left: p.left,
-              width: p.size,
-              height: p.size,
-              animationDelay: p.delay,
-              animationDuration: p.duration,
-              ['--fall-rot' as string]: p.rot,
-            }}
-          >
-            <ChessPiece type={p.type} color={p.color} className="boot-faller-svg" />
-          </div>
-        ))}
       </div>
 
       {/* Tactile centerpiece: breathing 3D logo badge + wordmark + 4s progress bar */}

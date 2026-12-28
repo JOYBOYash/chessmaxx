@@ -596,7 +596,10 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                 aria-label={cameraAngle === 'front' ? 'Switch to isometric view' : 'Switch to classic opposite view'}
                 title={cameraAngle === 'front' ? 'Isometric 3D View' : 'Classic Straight View'}
               >
-                <span className="angle-chip-text">{cameraAngle === 'front' ? '180' : 'ISO'}</span>
+                <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
               </button>
               <button
                 type="button"

@@ -8,9 +8,9 @@
 
 :root,
 [data-theme='classic-sunrise'] {
-  --bg-page: #24473e;
-  --bg-gradient: radial-gradient(circle at 42% 46%, #407869 0%, #24473e 56%, #11241f 100%);
-  --edge-fog: rgba(11, 24, 21, 0.72);
+  --bg-page: #2e4a38;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #4c7858 0%, #2e4a38 56%, #18291e 100%);
+  --edge-fog: rgba(14, 26, 18, 0.72);
   --board-spotlight: rgba(255, 238, 194, 0.16);
   --bg-pattern-dot: rgba(255, 255, 255, 0.045);
 
@@ -185,11 +185,11 @@
   --arrow-exc-glow: rgba(251, 191, 36, 0.9);
 }
 
-/* ── Anime (Twilight Shonen Indigo + Sakura Coral + Sky Cyan) ── */
+/* ── Anime (Sakura Sunset Dusk: Warm Plum + Coral Pink!) ── */
 [data-theme='anime'] {
-  --bg-page: #1e1b3a;
-  --bg-gradient: radial-gradient(circle at 42% 42%, #3f3673 0%, #1e1b3a 56%, #0d0a1f 100%);
-  --edge-fog: rgba(10, 7, 26, 0.78);
+  --bg-page: #2d142c;
+  --bg-gradient: radial-gradient(circle at 42% 42%, #592652 0%, #2d142c 56%, #160917 100%);
+  --edge-fog: rgba(18, 6, 18, 0.78);
   --board-spotlight: rgba(255, 130, 185, 0.16);
   --bg-pattern-dot: rgba(255, 175, 215, 0.06);
 
@@ -340,11 +340,11 @@
   --arrow-exc-glow: rgba(203, 213, 225, 0.88);
 }
 
-/* ── Cartoon (Plush Meadow Tabletop + Warm Golden Rim!) ── */
+/* ── Cartoon (Sunny Sky Blue + Warm Terracotta Pop!) ── */
 [data-theme='cartoon'] {
-  --bg-page: #254f3b;
-  --bg-gradient: radial-gradient(circle at 42% 46%, #458a68 0%, #254f3b 56%, #11291d 100%);
-  --edge-fog: rgba(10, 26, 18, 0.72);
+  --bg-page: #1e4d6b;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #3177a3 0%, #1e4d6b 56%, #0f293a 100%);
+  --edge-fog: rgba(10, 28, 40, 0.72);
   --board-spotlight: rgba(255, 232, 130, 0.18);
   --bg-pattern-dot: rgba(255, 240, 175, 0.06);
 
@@ -416,11 +416,11 @@
   --arrow-exc-glow: rgba(245, 180, 0, 0.88);
 }
 
-/* ── Synth Neon ── */
+/* ── Synth Neon (Ultraviolet + Acid Magenta!) ── */
 [data-theme='synth-neon'] {
-  --bg-page: #131626;
-  --bg-gradient: radial-gradient(circle at 44% 44%, #2b1f4f 0%, #131626 56%, #070912 100%);
-  --edge-fog: rgba(5, 6, 14, 0.84);
+  --bg-page: #130724;
+  --bg-gradient: radial-gradient(circle at 44% 44%, #341254 0%, #130724 56%, #080212 100%);
+  --edge-fog: rgba(6, 2, 14, 0.84);
   --board-spotlight: rgba(255, 79, 163, 0.16);
   --bg-pattern-dot: rgba(255, 95, 180, 0.06);
 
