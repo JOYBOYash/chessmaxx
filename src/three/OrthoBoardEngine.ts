@@ -365,35 +365,35 @@ export class OrthoBoardEngine {
     // Deep stepped bedrock core underneath
     this.addInkedBlock(10.35, 0.58, 10.35, this.slabDeepMat, 0, -0.82, 0, 0, false);
 
-    // Fused fractured cliff ledges & terraced stone overhangs
+    // Symmetrical 4-sided fractured cliff ledges & corner pedestals (clean from all 360°!)
     const ledges: Array<[number, number, number, number, number, number]> = [
-      [-3.8, -0.44, -5.22, 3.2, 0.72, 1.0],
-      [-0.7, -0.52, -5.3, 3.4, 0.84, 0.94],
-      [2.6, -0.42, -5.2, 3.5, 0.68, 1.04],
-      [-3.8, -0.48, 5.22, 3.3, 0.76, 1.0],
-      [-0.6, -0.4, 5.3, 3.2, 0.68, 1.08],
-      [2.7, -0.52, 5.24, 3.5, 0.82, 0.98],
-      [-5.22, -0.46, -3.2, 1.0, 0.74, 3.5],
-      [-5.3, -0.38, 0.1, 0.94, 0.64, 3.4],
-      [-5.2, -0.52, 3.3, 1.04, 0.84, 3.2],
-      [5.22, -0.44, -3.2, 1.0, 0.72, 3.4],
-      [5.3, -0.52, 0.2, 0.96, 0.82, 3.2],
-      [5.2, -0.4, 3.4, 1.02, 0.66, 3.3],
+      [-3.2, -0.45, -5.22, 3.0, 0.72, 1.0],
+      [0.0, -0.48, -5.26, 3.4, 0.78, 0.96],
+      [3.2, -0.45, -5.22, 3.0, 0.72, 1.0],
+      [-3.2, -0.45, 5.22, 3.0, 0.72, 1.0],
+      [0.0, -0.48, 5.26, 3.4, 0.78, 0.96],
+      [3.2, -0.45, 5.22, 3.0, 0.72, 1.0],
+      [-5.22, -0.45, -3.2, 1.0, 0.72, 3.0],
+      [-5.26, -0.48, 0.0, 0.96, 0.78, 3.4],
+      [-5.22, -0.45, 3.2, 1.0, 0.72, 3.0],
+      [5.22, -0.45, -3.2, 1.0, 0.72, 3.0],
+      [5.26, -0.48, 0.0, 0.96, 0.78, 3.4],
+      [5.22, -0.45, 3.2, 1.0, 0.72, 3.0],
       [-5.06, -0.25, -5.06, 1.62, 0.62, 1.62],
-      [5.06, -0.29, -5.06, 1.6, 0.68, 1.6],
-      [-5.06, -0.27, 5.06, 1.58, 0.66, 1.58],
-      [5.06, -0.23, 5.06, 1.64, 0.6, 1.64],
+      [5.06, -0.25, -5.06, 1.62, 0.62, 1.62],
+      [-5.06, -0.25, 5.06, 1.62, 0.62, 1.62],
+      [5.06, -0.25, 5.06, 1.62, 0.62, 1.62],
     ];
     for (const [x, y, z, w, h, d] of ledges) {
       this.addInkedBlock(w, h, d, [this.slabSideMat, this.slabSideMat, this.slabTopMat, this.slabDeepMat, this.slabSideMat, this.slabSideMat], x, y, z);
     }
 
-    // Recessed glossy water/ice channels hugging the outer rim
+    // Symmetrical recessed glossy water/ice channels hugging all 4 sides cleanly
     const pools: Array<[number, number, number, number]> = [
-      [-1.0, -4.8, 5.5, 0.74],
-      [-4.82, -1.3, 0.74, 4.8],
-      [4.82, 1.5, 0.74, 4.4],
-      [2.2, 4.82, 3.2, 0.7],
+      [0, -4.82, 5.4, 0.68],
+      [0, 4.82, 5.4, 0.68],
+      [-4.82, 0, 0.68, 5.4],
+      [4.82, 0, 0.68, 5.4],
     ];
     for (const [x, z, w, d] of pools) {
       const pool = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), this.waterMat);
@@ -409,12 +409,12 @@ export class OrthoBoardEngine {
       this.slabGroup.add(frame);
     }
 
-    // Clean sculpted slate rock shards on outer corners (zero water overlap)
+    // Symmetrical sculpted slate corner plinth caps
     const rocks: Array<[number, number, number, number, number]> = [
-      [-5.12, 0.14, -5.04, 0.38, 0.72],
-      [5.08, 0.16, -5.08, 0.42, 0.85],
-      [-5.06, 0.1, 5.06, 0.34, 0.62],
-      [5.1, 0.12, 5.08, 0.36, 0.66],
+      [-5.06, 0.09, -5.06, 0.42, 0.48],
+      [5.06, 0.09, -5.06, 0.42, 0.48],
+      [-5.06, 0.09, 5.06, 0.42, 0.48],
+      [5.06, 0.09, 5.06, 0.42, 0.48],
     ];
     for (let i = 0; i < rocks.length; i++) {
       const [x, y, z, rad, sy] = rocks[i];
@@ -502,37 +502,36 @@ export class OrthoBoardEngine {
   }
 
   private buildBraziers() {
-    // Symmetrical twin glowing side torches/braziers anchored onto left & right cliff edges!
+    // 4 low-profile symmetrical corner braziers anchored flush onto each corner pedestal
+    // (looks crisp and balanced from all 360° angles with zero sticking-out arms!)
     const ironMat = new THREE.MeshStandardMaterial({ color: '#39414f', roughness: 0.45, metalness: 0.65 });
     this.flameMat = new THREE.MeshBasicMaterial({ color: '#ff8a24', transparent: true, opacity: 0.92 });
     this.flameInnerMat = new THREE.MeshBasicMaterial({ color: '#fff3a1', transparent: true, opacity: 0.96 });
 
-    for (const side of [-1, 1]) {
-      const g = new THREE.Group();
-      // Bracket arm curving out cleanly from slab edge
-      const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 5.2, -0.32, 0),
-        new THREE.Vector3(side * 5.95, -0.1, 0),
-        new THREE.Vector3(side * 6.08, 0.7, 0),
-      ]);
-      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 14, 0.08, 10, false), ironMat);
-      arm.castShadow = true;
-      g.add(arm);
+    const corners: Array<[number, number]> = [
+      [-5.06, -5.06],
+      [5.06, -5.06],
+      [-5.06, 5.06],
+      [5.06, 5.06],
+    ];
 
-      // Sleek bowl
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.16, 0.24, 16), ironMat);
-      bowl.position.set(side * 6.08, 0.82, 0);
+    for (const [cx, cz] of corners) {
+      const g = new THREE.Group();
+
+      // Compact stone-and-iron brazier cup seated flush on top of corner cap
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.2, 8), ironMat);
+      bowl.position.set(cx, 0.34, cz);
       bowl.castShadow = true;
       g.add(bowl);
 
-      // Layered stylized flame/crystal glow
-      const outer = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 14), this.flameMat);
-      outer.position.set(side * 6.08, 1.24, 0);
+      // Subtle glowing stylized corner flame
+      const outer = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 10), this.flameMat);
+      outer.position.set(cx, 0.64, cz);
       g.add(outer);
       this.brazierFlames.push(outer);
 
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.44, 12), this.flameInnerMat);
-      inner.position.set(side * 6.08, 1.16, 0);
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 8), this.flameInnerMat);
+      inner.position.set(cx, 0.58, cz);
       g.add(inner);
       this.brazierFlames.push(inner);
 
@@ -986,6 +985,13 @@ export class OrthoBoardEngine {
     const z = CAM_DIST * Math.cos(this.camPitch) * Math.cos(this.camYaw) - shake * 0.6;
     this.camera.position.set(x, y, z);
     this.camera.lookAt(0, -0.05, 0);
+
+    // Keep studio key & rim lighting locked to a balanced 3/4 camera-relative offset
+    // so every piece and slab face stays crisply lit across the full 360° turntable!
+    const keyAng = this.camYaw + 0.42;
+    const rimAng = this.camYaw - 2.38;
+    this.keyLight.position.set(Math.sin(keyAng) * 14.8, 18, Math.cos(keyAng) * 14.8);
+    this.rimLight.position.set(Math.sin(rimAng) * 13.5, 8.5, Math.cos(rimAng) * 13.5);
   }
 
   private loop = (now: number) => {
@@ -1000,6 +1006,7 @@ export class OrthoBoardEngine {
     if (this.autoRotate) {
       this.targetYaw += dt * 0.08;
       this.camYaw = this.targetYaw;
+      this.targetPitch = 0.72;
     } else {
       this.camYaw += (this.targetYaw - this.camYaw) * lerpSpeed;
     }
