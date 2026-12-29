@@ -3064,11 +3064,21 @@ body {
 }
 
 .play-mode-option.option-vs {
-  background: var(--surface-soft);
-  color: var(--ink-muted);
-  box-shadow: 0 4px 0 var(--lip-card);
-  cursor: not-allowed;
-  opacity: 0.78;
+  background: var(--duo-blue);
+  color: #ffffff;
+  box-shadow: 0 5px 0 var(--duo-blue-lip), 0 10px 20px rgba(37, 150, 232, 0.22);
+  cursor: var(--cursor-pointer);
+  opacity: 1;
+}
+
+.play-mode-option.option-vs:hover {
+  background: var(--duo-blue-hover);
+  transform: translateY(-1px);
+}
+
+.play-mode-option.option-vs:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--duo-blue-lip);
 }
 
 .mode-opt-icon {
@@ -3083,7 +3093,7 @@ body {
 }
 
 .option-vs .mode-opt-icon {
-  background: rgba(43, 54, 41, 0.08);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .mode-opt-svg {

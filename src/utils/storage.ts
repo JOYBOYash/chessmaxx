@@ -2,11 +2,15 @@ const APP_STORAGE_KEYS = [
   'chess-maxx-prefs',
   'chess-maxx-fx-config',
   'chess-maxx-fx-config-v2',
+  'chess-maxx-fx-config-v3',
   'chess-maxx-skin',
   'chess-maxx-game-logs',
   'chess-maxx-streaks',
   'chess-maxx-last-shown-streak',
   'chess-maxx-brawl-records',
+  'chess-maxx-pvp-history',
+  'chess-maxx-pvp-player-name',
+  'chess-maxx-pvp-auto-flip',
 ];
 
 /**

@@ -31,7 +31,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onDone, wordmark }) => {
       aria-live="polite"
       aria-label="Loading Chess Maxx"
     >
-      <div className="build-version-tag">version v.a.0</div>
+      <div className="build-version-tag">version v.1</div>
 
       {/* Theme-matched ambient glow behind logo */}
       <div className="boot-ambient-orb" aria-hidden="true" />

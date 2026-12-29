@@ -1,7 +1,7 @@
 import type { EndPhase } from '../components/EndScreen';
 import type { StreakStats } from './streaks';
 
-export type EndReason = 'checkmate' | 'resign' | 'draw' | 'preview';
+export type EndReason = 'checkmate' | 'resign' | 'draw' | 'timeout' | 'agreement' | 'preview';
 
 export interface EndQuoteContext {
   phase: EndPhase;
@@ -108,6 +108,9 @@ export function selectEndQuote(ctx: EndQuoteContext): EndQuoteResult {
   const seed = totalGames * 31 + movesCount * 7 + whiteScore + blackScore;
 
   if (phase === 'defeat') {
+    if (reason === 'timeout') {
+      return { kicker: 'Time out', quote: 'The clock had no mercy.' };
+    }
     if (reason === 'resign') {
       if (movesCount > 0 && movesCount <= 6) {
         return { kicker: 'You resigned', quote: pick(DEFEAT_RESIGN_QUICK, seed) };
@@ -134,6 +137,12 @@ export function selectEndQuote(ctx: EndQuoteContext): EndQuoteResult {
   }
 
   if (phase === 'victory') {
+    if (reason === 'timeout') {
+      return { kicker: 'Time out', quote: 'Their clock hit zero first.' };
+    }
+    if (reason === 'resign') {
+      return { kicker: 'Opponent resigned', quote: pick(VICTORY_DEFAULT, seed) };
+    }
     if (reason === 'preview') {
       return { kicker: 'Checkmate', quote: pick(VICTORY_DEFAULT, seed) };
     }
@@ -150,7 +159,7 @@ export function selectEndQuote(ctx: EndQuoteContext): EndQuoteResult {
   }
 
   return {
-    kicker: reason === 'preview' ? 'Stalemate' : 'Draw',
+    kicker: reason === 'agreement' ? 'Draw agreed' : reason === 'preview' ? 'Stalemate' : 'Draw',
     quote: pick(DRAW_QUOTES, seed),
   };
 }

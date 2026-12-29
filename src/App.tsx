@@ -9,7 +9,13 @@ import {
   resolveMoveEffectKey,
   type ScreenFXTrigger,
 } from './components/ScreenFX';
-import { EndScreen, type BrawlEndSummary, type EndPhase } from './components/EndScreen';
+import {
+  EndScreen,
+  type BrawlEndSummary,
+  type EndPhase,
+  type PvpEndSummary,
+} from './components/EndScreen';
+import { PvpView } from './components/PvpView';
 import { ActionButton } from './components/ActionButton';
 import { CornerStreakBadge } from './components/CornerStreakBadge';
 import { SettingsModal } from './components/SettingsModal';
@@ -20,6 +26,8 @@ import { PlayModeModal } from './components/PlayModeModal';
 import { BootScreen } from './components/BootScreen';
 import { RouteTransition } from './components/RouteTransition';
 import { useConfirm } from './context/ConfirmContext';
+import { useAuth } from './context/AuthContext';
+import { ProfileModal } from './components/ProfileModal';
 import { normalizeRoute, useAppRoute, type AppRoute } from './utils/router';
 import { resolveActiveSeason } from './config/seasons';
 import {
@@ -60,6 +68,11 @@ import {
   recordMatchResult,
   type StreakStats,
 } from './utils/streaks';
+import {
+  appendPvpHistory,
+  loadPvpHistory,
+  type PvpMatchEntry,
+} from './utils/pvpHistory';
 import { clearAllAppData } from './utils/storage';
 import {
   playCaptureSound,
@@ -84,6 +97,7 @@ interface EndScreenState {
   movesCount: number;
   subtitle?: string;
   brawlSummary?: BrawlEndSummary;
+  pvpSummary?: PvpEndSummary;
   whiteScore: number;
   blackScore: number;
   isPreview?: boolean;
@@ -126,10 +140,14 @@ export default function App() {
   const fxSeqRef = useRef(0);
   const [, forceUpdate] = useState(0);
   const { requestConfirm } = useConfirm();
+  const { profile, syncStats } = useAuth();
+  const [profileOpen, setProfileOpen] = useState(false);
   const { route, setRoute, pushRoute } = useAppRoute();
   const hasStarted = route === '/solo';
   const inBrawl = route === '/brawl';
+  const inPvp = route === '/pvp';
   const [brawlPlaying, setBrawlPlaying] = useState(false);
+  const [pvpPlaying, setPvpPlaying] = useState(false);
   const allowReloadRef = useRef(false);
   const [bootDone, setBootDone] = useState(false);
   const [routeTrans, setRouteTrans] = useState<{
@@ -166,12 +184,13 @@ export default function App() {
   const [draftSkin, setDraftSkin] = useState<SkinSelection>(() => loadSkinSelection());
   const [skinLabOpen, setSkinLabOpen] = useState(false);
   const [skinLabTab, setSkinLabTab] = useState<SkinLabTab>('themes');
-  const [skinLabEffect, setSkinLabEffect] = useState<EffectKey>('best');
+  const [skinLabEffect, setSkinLabEffect] = useState<EffectKey>('excellent');
   const [draftFx, setDraftFx] = useState<FxConfig>(() => loadFxConfig());
   const [previewFxOverride, setPreviewFxOverride] = useState<FxConfig | null>(null);
   const [activeShakeScale, setActiveShakeScale] = useState(1);
   const [gameLogs, setGameLogs] = useState<GameLogEntry[]>(() => loadGameLogs());
   const [streaks, setStreaks] = useState<StreakStats>(() => loadStreaks());
+  const [pvpHistory, setPvpHistory] = useState<PvpMatchEntry[]>(() => loadPvpHistory());
   const [activeEnd, setActiveEnd] = useState<EndScreenState | null>(null);
   const [endClosing, setEndClosing] = useState(false);
   const [guidanceOn, setGuidanceOn] = useState(false);
@@ -238,10 +257,10 @@ export default function App() {
     [skinLabOpen, draftFx, fxConfig, draftSkin, skin],
   );
 
-  const openSkinLab = () => {
+  const openSkinLab = (tab: SkinLabTab = 'themes') => {
     setDraftFx(cloneFxConfig(fxConfig));
     setDraftSkin({ ...skin });
-    setSkinLabTab('themes');
+    setSkinLabTab(tab);
     setSkinLabOpen(true);
   };
 
@@ -269,9 +288,16 @@ export default function App() {
       }
       const cfgSource = forceConfig ?? fxConfig;
       const moveKey = resolveMoveEffectKey(payload);
-      const moveCfg = moveKey ? cfgSource.moves[moveKey] : null;
-      const shakeVal = moveCfg ? moveCfg.shakeScale : 0.8;
-      const durScale = moveCfg ? moveCfg.durationScale : 1;
+      if (!moveKey) {
+        if (!forceConfig) {
+          setScreenFX(null);
+          setStageShake('none');
+        }
+        return;
+      }
+      const moveCfg = cfgSource.moves[moveKey];
+      const shakeVal = moveCfg.shakeScale;
+      const durScale = moveCfg.durationScale;
 
       setPreviewFxOverride(forceConfig ?? null);
       setActiveShakeScale(shakeVal);
@@ -281,11 +307,11 @@ export default function App() {
       setScreenFX({ ...payload, key });
 
       if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
-      if (shakeVal > 0 && (payload.grade === 'blunder' || payload.isCheckmate)) {
+      if (shakeVal > 0 && (moveKey === 'blunder' || moveKey === 'checkmate')) {
         setStageShake('none');
         requestAnimationFrame(() => setStageShake('heavy'));
         shakeTimerRef.current = window.setTimeout(() => setStageShake('none'), 520);
-      } else if (shakeVal > 0 && (payload.grade === 'miss' || payload.isCheck || payload.isCapture)) {
+      } else if (shakeVal > 0 && (moveKey === 'miss' || moveKey === 'check' || moveKey === 'excellent')) {
         setStageShake('none');
         requestAnimationFrame(() => setStageShake('soft'));
         shakeTimerRef.current = window.setTimeout(() => setStageShake('none'), 280);
@@ -332,7 +358,8 @@ export default function App() {
   const captured = computeCaptured(chessRef.current);
   const isInActiveGame =
     (hasStarted && !status.isGameOver && activeEnd === null) ||
-    (inBrawl && brawlPlaying && activeEnd === null);
+    (inBrawl && brawlPlaying && activeEnd === null) ||
+    (inPvp && pvpPlaying && activeEnd === null);
 
   // Guard against accidental reloads while in a game:
   // - F5 / Ctrl+R / Cmd+R opens the custom Chess Maxx confirmation popup
@@ -505,6 +532,7 @@ export default function App() {
     applyThemeId(DEFAULT_SKIN.themeId);
     setGameLogs([]);
     setStreaks(EMPTY_STREAKS);
+    setPvpHistory([]);
     setSkinLabOpen(false);
     setLogsOpen(false);
     setPlayModalOpen(false);
@@ -516,11 +544,12 @@ export default function App() {
     setEndClosing(true);
     if (endCloseTimerRef.current) window.clearTimeout(endCloseTimerRef.current);
     const wasPreview = Boolean(activeEnd.isPreview);
+    const wasPvp = Boolean(activeEnd.pvpSummary);
     const transitionMs = (activeEnd.isPreview ? draftFx : fxConfig).ends[activeEnd.phase].transitionMs;
     endCloseTimerRef.current = window.setTimeout(() => {
       setEndClosing(false);
       setActiveEnd(null);
-      if (!wasPreview) {
+      if (!wasPreview && !wasPvp) {
         returnToMenu();
       }
     }, transitionMs);
@@ -563,6 +592,12 @@ export default function App() {
 
   const handleOpenBrawl = () => {
     navigateWithTransition('/brawl');
+  };
+
+  const handlePlayPvp = () => {
+    setPlayModalOpen(false);
+    setNudgePlay(false);
+    navigateWithTransition('/pvp');
   };
 
   const handleNewGame = () => {
@@ -1064,7 +1099,7 @@ export default function App() {
 
       {/* Subtle fixed build version at top-left */}
       <div className="build-version-tag" aria-label="Build version">
-        version v.a.0
+        version v.1
       </div>
 
       {/* Full-screen dramatic FX layer (always renders during live Settings preview) */}
@@ -1088,6 +1123,7 @@ export default function App() {
         isPreview={Boolean(activeEnd?.isPreview)}
         subtitle={activeEnd?.subtitle ?? ''}
         brawlSummary={activeEnd?.brawlSummary}
+        pvpSummary={activeEnd?.pvpSummary}
         season={season}
         streaks={streaks}
         fxConfig={activeEnd?.isPreview ? draftFx : fxConfig}
@@ -1121,6 +1157,7 @@ export default function App() {
       <PlayModeModal
         open={playModalOpen}
         onSelectSolo={handlePlaySolo}
+        onSelectPvp={handlePlayPvp}
         onClose={() => setPlayModalOpen(false)}
       />
 
@@ -1133,6 +1170,13 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
       />
 
+      {/* Google Auth Profile Modal */}
+      <ProfileModal
+        open={profileOpen}
+        streaks={streaks}
+        onClose={() => setProfileOpen(false)}
+      />
+
       {/* Game Logs popup (previous game scores, winners & streaks) */}
       <GameLogsModal
         open={logsOpen}
@@ -1142,7 +1186,48 @@ export default function App() {
         onClose={() => setLogsOpen(false)}
       />
 
-      {inBrawl ? (
+      {inPvp ? (
+        <PvpView
+          themeId={activeThemeId}
+          pieceSetId={activePieceSetId}
+          showPaths={prefs.showPaths}
+          season={season}
+          streaks={streaks}
+          fxConfig={fxConfig}
+          onQuickSkinChange={(next) => {
+            const updated: SkinSelection = {
+              themeId: next.themeId ?? skin.themeId,
+              pieceSetId: next.pieceSetId ?? skin.pieceSetId,
+            };
+            setSkin(updated);
+            setDraftSkin(updated);
+            saveSkinSelection(updated);
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenProfile={() => setProfileOpen(true)}
+          onOpenSkinLab={(tab) => openSkinLab(tab)}
+          onExitToMenu={returnToMenu}
+          onPlayingChange={setPvpPlaying}
+          onTriggerFx={(payload) => triggerFX(payload)}
+          onMatchEnd={(info) => {
+            const matchResult: 'win' | 'loss' | 'draw' =
+              info.phase === 'victory' ? 'win' : info.phase === 'defeat' ? 'loss' : 'draw';
+            const nextStreaks = recordMatchResult(matchResult);
+            setStreaks(nextStreaks);
+            void syncStats(nextStreaks);
+            setPvpHistory(
+              appendPvpHistory({
+                result: matchResult,
+                opponentName: info.opponentName,
+                myScore: info.myScore,
+                oppScore: info.oppScore,
+                timeLabel: info.pvpSummary.timeLabel,
+                reason: info.subtitle,
+              }),
+            );
+          }}
+        />
+      ) : inBrawl ? (
         <BrawlView
           themeId={activeThemeId}
           pieceSetId={activePieceSetId}
@@ -1411,8 +1496,8 @@ export default function App() {
                     className={`btn-icon-action btn-angle-toggle${cameraAngle === 'front' ? ' btn-guidance-active' : ''}`}
                     onClick={() => setCameraAngle((a) => (a === 'iso' ? 'front' : 'iso'))}
                     aria-pressed={cameraAngle === 'front'}
-                    aria-label={cameraAngle === 'front' ? 'Switch to isometric view' : 'Switch to classic opposite view'}
-                    title={cameraAngle === 'front' ? 'Isometric 3D View' : 'Classic Straight View'}
+                    aria-label={cameraAngle === 'front' ? 'Angled view' : 'Flat view'}
+                    title={cameraAngle === 'front' ? 'Angled view' : 'Flat view'}
                   >
                     <svg viewBox="0 0 24 24" className="action-icon-svg" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
@@ -1551,7 +1636,7 @@ export default function App() {
                 <button
                   type="button"
                   className="btn-utility btn-utility-icon"
-                  onClick={openSkinLab}
+                  onClick={() => openSkinLab('themes')}
                   aria-label="Open Skin Lab"
                   title="Skin Lab"
                 >
@@ -1585,10 +1670,35 @@ export default function App() {
       </div>
       )}
 
-      {/* Dramatic Slanted Bottom-Right Streak Banner (main menu only) */}
-      {!hasStarted && !inBrawl && (
+      {/* Main Menu Top-Right Profile / Google Sign-In Pill */}
+      {!hasStarted && !inBrawl && !inPvp && (
+        <button
+          type="button"
+          className="menu-profile-pill"
+          onClick={() => setProfileOpen(true)}
+          aria-label={profile ? `Open profile ${profile.displayName}` : 'Sign in with Google'}
+        >
+          {profile?.avatarUrl ? (
+            <img src={profile.avatarUrl} alt="" className="menu-profile-avatar" />
+          ) : (
+            <span className="menu-profile-avatar menu-profile-fallback" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="icon-svg" fill="currentColor">
+                <path d="M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zm0 2.2c-4 0-7.5 2-7.5 4.8v1.2h15V19c0-2.8-3.5-4.8-7.5-4.8z" />
+              </svg>
+            </span>
+          )}
+          <span className="menu-profile-copy">
+            <span className="menu-profile-name">{profile ? profile.displayName : 'Sign In'}</span>
+            {profile?.handle && <span className="menu-profile-handle">@{profile.handle}</span>}
+          </span>
+        </button>
+      )}
+
+      {/* 7-Match PvP Streak & History Meter (main menu only) */}
+      {!hasStarted && !inBrawl && !inPvp && (
         <CornerStreakBadge
           streaks={streaks}
+          pvpHistory={pvpHistory}
           ready={bootDone && !routeTrans.active}
         />
       )}

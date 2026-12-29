@@ -11,6 +11,7 @@ const ROUTE_LABELS: Record<AppRoute, string> = {
   '/': 'Main Menu',
   '/solo': 'Solo Match',
   '/brawl': 'Brawl Arena',
+  '/pvp': 'Vs Player',
 };
 
 /**
@@ -30,7 +31,7 @@ export const RouteTransition: React.FC<RouteTransitionProps> = ({
       aria-live="polite"
       aria-label={`Loading ${ROUTE_LABELS[destination]}`}
     >
-      <div className="build-version-tag">version v.a.0</div>
+      <div className="build-version-tag">version v.1</div>
 
       <div className="rt-ambient-orb" aria-hidden="true" />
 

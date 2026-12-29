@@ -3,12 +3,14 @@ import React, { useEffect } from 'react';
 interface PlayModeModalProps {
   open: boolean;
   onSelectSolo: () => void;
+  onSelectPvp: () => void;
   onClose: () => void;
 }
 
 export const PlayModeModal: React.FC<PlayModeModalProps> = ({
   open,
   onSelectSolo,
+  onSelectPvp,
   onClose,
 }) => {
   useEffect(() => {
@@ -68,8 +70,9 @@ export const PlayModeModal: React.FC<PlayModeModalProps> = ({
 
           <button
             type="button"
+            data-no-click-sound="true"
             className="play-mode-option option-vs"
-            disabled
+            onClick={onSelectPvp}
           >
             <span className="mode-opt-icon">
               <svg viewBox="0 0 24 24" className="mode-opt-svg" fill="currentColor" aria-hidden="true">
@@ -78,7 +81,7 @@ export const PlayModeModal: React.FC<PlayModeModalProps> = ({
             </span>
             <span className="mode-opt-copy">
               <span className="mode-opt-title">Vs Player</span>
-              <span className="mode-opt-sub">Coming soon</span>
+              <span className="mode-opt-sub">Play a friend by code</span>
             </span>
           </button>
         </div>

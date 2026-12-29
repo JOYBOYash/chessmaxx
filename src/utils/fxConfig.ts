@@ -1,7 +1,5 @@
 export type MoveEffectKey =
-  | 'best'
   | 'excellent'
-  | 'good'
   | 'miss'
   | 'blunder'
   | 'check'
@@ -38,10 +36,9 @@ export interface FxConfig {
   ends: Record<EndEffectKey, EndEffectConfig>;
 }
 
+// Best and Good move overlays intentionally removed; only dramatic moments trigger ScreenFX.
 export const MOVE_EFFECT_KEYS: MoveEffectKey[] = [
-  'best',
   'excellent',
-  'good',
   'miss',
   'blunder',
   'check',
@@ -54,9 +51,7 @@ export const EFFECT_META: Record<
   EffectKey,
   { name: string; colorClass: string; hasSparks?: boolean; hasText?: boolean }
 > = {
-  best: { name: 'Best', colorClass: 'prev-best', hasSparks: true, hasText: true },
   excellent: { name: 'Excellent', colorClass: 'prev-exc', hasSparks: true, hasText: true },
-  good: { name: 'Good', colorClass: 'prev-good', hasSparks: true, hasText: true },
   miss: { name: 'Miss', colorClass: 'prev-miss', hasSparks: false, hasText: true },
   blunder: { name: 'Blunder', colorClass: 'prev-blunder', hasSparks: false, hasText: true },
   check: { name: 'Check', colorClass: 'prev-check', hasSparks: false, hasText: true },
@@ -66,79 +61,59 @@ export const EFFECT_META: Record<
   draw: { name: 'Draw', colorClass: 'prev-exc', hasSparks: false, hasText: true },
 };
 
-const STORAGE_KEY = 'chess-maxx-fx-config-v2';
+const STORAGE_KEY = 'chess-maxx-fx-config-v3';
 
 export const DEFAULT_FX_CONFIG: FxConfig = {
   moves: {
-    best: {
-      label: 'BEST MOVE!',
-      stampScale: 1,
-      stampTopPercent: 14,
-      washIntensity: 1,
-      durationScale: 1,
-      shakeScale: 0,
-      sparkCount: 40,
-      sparkSizeScale: 1,
-    },
     excellent: {
       label: 'EXCELLENT!',
       stampScale: 1,
-      stampTopPercent: 14,
+      stampTopPercent: 46,
       washIntensity: 1,
       durationScale: 1,
-      shakeScale: 0,
-      sparkCount: 26,
-      sparkSizeScale: 1,
-    },
-    good: {
-      label: 'GOOD',
-      stampScale: 0.95,
-      stampTopPercent: 14,
-      washIntensity: 0.9,
-      durationScale: 1,
-      shakeScale: 0,
-      sparkCount: 12,
+      shakeScale: 0.4,
+      sparkCount: 28,
       sparkSizeScale: 1,
     },
     miss: {
       label: 'MISS!',
       stampScale: 1,
-      stampTopPercent: 14,
+      stampTopPercent: 46,
       washIntensity: 1,
       durationScale: 1,
-      shakeScale: 1,
+      shakeScale: 0.9,
       sparkCount: 0,
       sparkSizeScale: 1,
     },
     blunder: {
       label: 'BLUNDER!!',
       stampScale: 1.05,
-      stampTopPercent: 14,
+      stampTopPercent: 46,
       washIntensity: 1,
       durationScale: 1,
-      shakeScale: 1.2,
+      shakeScale: 1.4,
       sparkCount: 0,
       sparkSizeScale: 1,
     },
     check: {
       label: 'CHECK!',
-      stampScale: 0.9,
-      stampTopPercent: 14,
+      stampScale: 1,
+      stampTopPercent: 46,
       washIntensity: 1,
       durationScale: 1,
-      shakeScale: 1,
+      shakeScale: 1.0,
       sparkCount: 0,
       sparkSizeScale: 1,
     },
     checkmate: {
       label: 'CHECKMATE!',
       stampScale: 1.1,
-      stampTopPercent: 42,
+      stampTopPercent: 46,
       washIntensity: 1,
       durationScale: 1,
-      shakeScale: 1.2,
-      sparkCount: 48,
-      sparkSizeScale: 1,
+      shakeScale: 1.6,
+      sparkCount: 40,
+      sparkSizeScale: 1.1,
     },
   },
   ends: {
@@ -221,7 +196,7 @@ export function loadFxConfig(): FxConfig {
         base.moves[k] = {
           label: sanitizeLabel(src.label, def.label),
           stampScale: clampNum(src.stampScale, def.stampScale, 0.5, 1.8),
-          stampTopPercent: clampNum(src.stampTopPercent, def.stampTopPercent, 6, 60),
+          stampTopPercent: clampNum(src.stampTopPercent, def.stampTopPercent, 10, 75),
           washIntensity: clampNum(src.washIntensity, def.washIntensity, 0, 1.5),
           durationScale: clampNum(src.durationScale, def.durationScale, 0.5, 2.0),
           shakeScale: clampNum(src.shakeScale, def.shakeScale, 0, 2.5),

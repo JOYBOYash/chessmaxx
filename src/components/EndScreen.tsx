@@ -24,6 +24,15 @@ export interface BrawlEndSummary {
   isNewBest: boolean;
 }
 
+export interface PvpEndSummary {
+  whiteName: string;
+  blackName: string;
+  victorName?: string | null;
+  timeLabel: string;
+  durationLabel?: string;
+  movesCount: number;
+}
+
 interface EndScreenProps {
   open: boolean;
   phase: EndPhase | null;
@@ -33,6 +42,13 @@ interface EndScreenProps {
   isPreview?: boolean;
   subtitle?: string;
   brawlSummary?: BrawlEndSummary;
+  pvpSummary?: PvpEndSummary;
+  hasBoardBackdrop?: boolean;
+  rematchLabel?: string;
+  rematchDisabled?: boolean;
+  onRematch?: () => void;
+  onNewGame?: () => void;
+  onMenu?: () => void;
   season: SeasonConfig;
   streaks: StreakStats;
   fxConfig?: FxConfig;
@@ -51,6 +67,13 @@ export const EndScreen: React.FC<EndScreenProps> = ({
   isPreview = false,
   subtitle = '',
   brawlSummary,
+  pvpSummary,
+  hasBoardBackdrop = false,
+  rematchLabel = 'Rematch',
+  rematchDisabled = false,
+  onRematch,
+  onNewGame,
+  onMenu,
   season,
   streaks,
   fxConfig = DEFAULT_FX_CONFIG,
@@ -150,20 +173,20 @@ export const EndScreen: React.FC<EndScreenProps> = ({
   const [rollActive, setRollActive] = useState(false);
 
   useEffect(() => {
-    if (!open || isPreview || brawlSummary || phase === 'draw') {
+    if (!open || isPreview || brawlSummary || pvpSummary || phase === 'draw') {
       setRollActive(false);
       return;
     }
     const t = window.setTimeout(() => setRollActive(true), 460);
     return () => window.clearTimeout(t);
-  }, [open, phase, isPreview, brawlSummary, endStreakTarget]);
+  }, [open, phase, isPreview, brawlSummary, pvpSummary, endStreakTarget]);
 
   if (!open || !phase || !endCfg) return null;
 
   return (
     <div
       key={`end-${phase}`}
-      className={`end-screen end-${phase}${closing ? ' end-closing' : ''}`}
+      className={`end-screen end-${phase}${hasBoardBackdrop ? ' end-has-board' : ''}${closing ? ' end-closing' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={titleText}
@@ -184,8 +207,8 @@ export const EndScreen: React.FC<EndScreenProps> = ({
             type="button"
             className="end-hamburger-btn"
             onClick={() => setEditorOpen((v) => !v)}
-            aria-label={editorOpen ? 'Collapse effect editor' : 'Customize this effect'}
-            title={editorOpen ? 'Hide Controls' : 'Customize Effect'}
+            aria-label={editorOpen ? 'Hide controls' : 'Edit effect'}
+            title={editorOpen ? 'Hide controls' : 'Edit effect'}
           >
             {editorOpen ? (
               <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
@@ -259,10 +282,12 @@ export const EndScreen: React.FC<EndScreenProps> = ({
         {!brawlSummary && (
           <div className="end-scores-top" aria-label={`White ${whiteScore}, Black ${blackScore}`}>
             <span className="end-score-chip end-chip-white">
-              <span className="end-dot end-dot-white" />×{whiteScore}
+              <span className="end-dot end-dot-white" />
+              {pvpSummary ? `${pvpSummary.whiteName} ` : ''}×{whiteScore}
             </span>
             <span className="end-score-chip end-chip-black">
-              <span className="end-dot end-dot-black" />×{blackScore}
+              <span className="end-dot end-dot-black" />
+              {pvpSummary ? `${pvpSummary.blackName} ` : ''}×{blackScore}
             </span>
           </div>
         )}
@@ -316,16 +341,93 @@ export const EndScreen: React.FC<EndScreenProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
-          className={`end-continue-btn end-continue-${phase}`}
-          onClick={onContinue}
-        >
-          {isPreview ? 'Close Preview' : 'Continue'}
-        </button>
+        {pvpSummary && (
+          <div className="end-brawl-metrics-wrap">
+            <div className="end-brawl-stats-bar" aria-label="Match stats">
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val end-victor-val">
+                  {pvpSummary.victorName ? (
+                    <>
+                      <CrownIcon className="end-brawl-trophy" />
+                      {pvpSummary.victorName}
+                    </>
+                  ) : (
+                    'Draw'
+                  )}
+                </span>
+                <span className="end-brawl-lbl">Victor</span>
+              </div>
+              <span className="end-brawl-sep" aria-hidden="true" />
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val">{pvpSummary.movesCount}</span>
+                <span className="end-brawl-lbl">Moves</span>
+              </div>
+              <span className="end-brawl-sep" aria-hidden="true" />
+              <div className="end-brawl-stat">
+                <span className="end-brawl-val">{pvpSummary.durationLabel ?? pvpSummary.timeLabel}</span>
+                <span className="end-brawl-lbl">Time</span>
+              </div>
+            </div>
+          </div>
+        )}
 
-        {/* Hide main Win/Loss streak & record pills in Brawl mode */}
-        {!brawlSummary && (
+        {pvpSummary && (onRematch || onNewGame || onMenu) ? (
+          <div className="end-pvp-actions">
+            {onRematch && (
+              <button
+                type="button"
+                className={`end-continue-btn end-continue-${phase} end-pvp-rematch-btn`}
+                onClick={onRematch}
+                disabled={rematchDisabled}
+              >
+                <svg viewBox="0 0 24 24" className="end-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                </svg>
+                <span>{rematchLabel}</span>
+              </button>
+            )}
+            <div className="end-pvp-sub-actions">
+              {onNewGame && (
+                <button
+                  type="button"
+                  className={`end-pvp-sec-btn end-sec-${phase}`}
+                  onClick={onNewGame}
+                >
+                  <svg viewBox="0 0 24 24" className="end-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  <span>New Game</span>
+                </button>
+              )}
+              {onMenu && (
+                <button
+                  type="button"
+                  className={`end-pvp-sec-btn end-sec-${phase}`}
+                  onClick={onMenu}
+                >
+                  <svg viewBox="0 0 24 24" className="end-btn-svg" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 10.5L12 3l9 7.5" />
+                    <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+                  </svg>
+                  <span>Menu</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={`end-continue-btn end-continue-${phase}`}
+            onClick={onContinue}
+          >
+            {isPreview ? 'Close Preview' : 'Continue'}
+          </button>
+        )}
+
+        {/* Hide main Win/Loss streak & record pills in Brawl and PvP modes */}
+        {!brawlSummary && !pvpSummary && (
           <div className="end-bottom-metrics" aria-label="Match streak and record">
             {isDefeat ? (
               <div className={`end-streak-pill streak-loss${rollActive ? ' pill-rolled' : ''}`} aria-label={`Loss streak ${endStreakTarget}`}>

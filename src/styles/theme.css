@@ -185,7 +185,7 @@
   --arrow-exc-glow: rgba(251, 191, 36, 0.9);
 }
 
-/* ── Anime (Sakura Sunset Dusk: Warm Plum + Coral Pink!) ── */
+/* ── Anime (Cohesive Warm Sakura Sunset Dusk: Velvet Plum + Rose + Twilight Blue!) ── */
 [data-theme='anime'] {
   --bg-page: #2d142c;
   --bg-gradient: radial-gradient(circle at 42% 42%, #592652 0%, #2d142c 56%, #160917 100%);
@@ -193,73 +193,73 @@
   --board-spotlight: rgba(255, 130, 185, 0.16);
   --bg-pattern-dot: rgba(255, 175, 215, 0.06);
 
-  --ink-border: rgba(10, 8, 22, 0.65);
-  --ink-shadow: #090717;
-  --bezel-outer: #2c2754;
-  --bezel-lip: #120e29;
+  --ink-border: rgba(14, 5, 16, 0.65);
+  --ink-shadow: #0e0510;
+  --bezel-outer: #3d1e3b;
+  --bezel-lip: #1a0b1a;
 
-  --surface: #242047;
-  --surface-muted: #1b1738;
-  --surface-soft: #342f61;
-  --lip-card: #100d24;
-  --lip-subtle: #151130;
+  --surface: #361b34;
+  --surface-muted: #291327;
+  --surface-soft: #4c2749;
+  --lip-card: #190a18;
+  --lip-subtle: #241023;
 
-  --danger-bg: #3e152c;
-  --danger-lip: #7a1c48;
-  --danger-ink: #ff7eb6;
+  --danger-bg: #4a152e;
+  --danger-lip: #8c2150;
+  --danger-ink: #ff8fb8;
 
-  --accent-warm-bg: #3d2c36;
-  --accent-warm-lip: #b56c8e;
+  --accent-warm-bg: #4c2c3f;
+  --accent-warm-lip: #d4729f;
 
-  --ink-strong: #f6f3ff;
-  --ink-muted: #bcb6e0;
-  --ink-soft: #857eb0;
+  --ink-strong: #fff2f7;
+  --ink-muted: #e0c3d6;
+  --ink-soft: #ad87a2;
 
-  --sq-light: #eef4ff;
-  --sq-dark: #6c7cc4;
-  --sq-last-light: #7ae2ff;
-  --sq-last-dark: #3b82d6;
-  --sq-selected-light: #ff8fb8;
-  --sq-selected-dark: #e04d84;
-  --sq-check: #ff477e;
+  --sq-light: #ffeaf1;
+  --sq-dark: #a84e79;
+  --sq-last-light: #ffd67a;
+  --sq-last-dark: #d99530;
+  --sq-selected-light: #ff85b3;
+  --sq-selected-dark: #d93f7a;
+  --sq-check: #ff3b72;
 
-  --slab-top: #2c2654;
-  --slab-side-1: #1a1536;
-  --slab-side-2: #0c091c;
-  --slab-rim: #ff6fa3;
-  --slab-glow: rgba(96, 200, 255, 0.3);
-  --slab-blueprint: rgba(255, 145, 195, 0.32);
-  --board-frame: #2c2654;
-  --board-lip: #110d26;
-  --coord-on-light: #3f4b91;
-  --coord-on-dark: #eef4ff;
-  --move-indicator: rgba(20, 24, 56, 0.34);
+  --slab-top: #3d1f3b;
+  --slab-side-1: #261225;
+  --slab-side-2: #120812;
+  --slab-rim: #ff7aa2;
+  --slab-glow: rgba(255, 122, 162, 0.34);
+  --slab-blueprint: rgba(255, 168, 204, 0.32);
+  --board-frame: #3d1f3b;
+  --board-lip: #170a17;
+  --coord-on-light: #6e2d4e;
+  --coord-on-dark: #ffeaf1;
+  --move-indicator: rgba(54, 27, 52, 0.38);
 
-  --duo-green: #2cc9f0;
-  --duo-green-hover: #52d7f7;
-  --duo-green-lip: #0f7d9e;
-  --duo-blue: #ff6fa3;
-  --duo-blue-hover: #ff8cb6;
-  --duo-blue-lip: #b83364;
-  --duo-red: #ff477e;
-  --duo-red-lip: #ad1c49;
-  --duo-gold: #ffbe3b;
-  --duo-gold-lip: #b87c07;
+  --duo-green: #e84582;
+  --duo-green-hover: #f55f97;
+  --duo-green-lip: #9e2150;
+  --duo-blue: #4f8df5;
+  --duo-blue-hover: #6ba1fa;
+  --duo-blue-lip: #2856a8;
+  --duo-red: #f43f5e;
+  --duo-red-lip: #a81c38;
+  --duo-gold: #f5b83d;
+  --duo-gold-lip: #b07a10;
 
-  --tray-white-bg: #2e2a57;
-  --tray-white-lip: #120e2b;
-  --tray-black-bg: #15122b;
-  --tray-black-lip: #070512;
+  --tray-white-bg: #3e1f3c;
+  --tray-white-lip: #1a0b19;
+  --tray-black-bg: #200f1f;
+  --tray-black-lip: #0c040c;
 
-  --turn-for-white-bg: #141129;
-  --turn-for-white-lip: #060412;
-  --turn-for-black-bg: #eef4ff;
-  --turn-for-black-lip: #6c7cc4;
+  --turn-for-white-bg: #1c0c1b;
+  --turn-for-white-lip: #080308;
+  --turn-for-black-bg: #ffeaf1;
+  --turn-for-black-lip: #a84e79;
 
-  --arrow-best: #2cc9f0;
-  --arrow-best-glow: rgba(44, 201, 240, 0.92);
-  --arrow-exc: #ff6fa3;
-  --arrow-exc-glow: rgba(255, 111, 163, 0.92);
+  --arrow-best: #4f8df5;
+  --arrow-best-glow: rgba(79, 141, 245, 0.92);
+  --arrow-exc: #ff7aa2;
+  --arrow-exc-glow: rgba(255, 122, 162, 0.92);
 }
 
 /* ── Manga (Pure Monochrome B&W Ink Void — @TheRook77!) ── */
@@ -493,35 +493,35 @@
   --arrow-exc-glow: rgba(255, 79, 163, 0.94);
 }
 
-/* ── Iceland Tactics (Carved Stone & Ice Tabletop + Atmospheric Edge Fog!) ── */
+/* ── Iceland Tactics (Crisp Nordic Glacial Slate & Frost-Steel!) ── */
 [data-theme='iceland-tactics'] {
-  --bg-page: #1d2221;
-  --bg-gradient: radial-gradient(circle at 42% 46%, #394440 0%, #1d2221 56%, #0c0e0e 100%);
-  --edge-fog: rgba(8, 10, 10, 0.84);
-  --board-spotlight: rgba(145, 195, 224, 0.16);
-  --bg-pattern-dot: rgba(220, 235, 240, 0.045);
+  --bg-page: #182124;
+  --bg-gradient: radial-gradient(circle at 42% 46%, #2f4045 0%, #182124 56%, #0b0f11 100%);
+  --edge-fog: rgba(8, 12, 14, 0.84);
+  --board-spotlight: rgba(125, 192, 224, 0.18);
+  --bg-pattern-dot: rgba(220, 238, 245, 0.05);
 
-  --ink-border: rgba(22, 24, 26, 0.55);
-  --ink-shadow: #121417;
-  --bezel-outer: #cfc7b5;
-  --bezel-lip: #756e60;
+  --ink-border: rgba(16, 24, 30, 0.52);
+  --ink-shadow: #0e161b;
+  --bezel-outer: #d3dee6;
+  --bezel-lip: #7b8d9a;
 
-  --surface: #ece6d8;
-  --surface-muted: #ded7c6;
-  --surface-soft: #cdc5b2;
-  --lip-card: #8c8473;
-  --lip-subtle: #b8b09e;
+  --surface: #edf2f5;
+  --surface-muted: #dfe7ec;
+  --surface-soft: #cfdbe3;
+  --lip-card: #8a9eac;
+  --lip-subtle: #b1c0cb;
 
-  --danger-bg: #fde8e6;
-  --danger-lip: #bf837e;
+  --danger-bg: #fde8e8;
+  --danger-lip: #c77f7f;
   --danger-ink: #b91c1c;
 
-  --accent-warm-bg: #ffe7a8;
+  --accent-warm-bg: #fef0c7;
   --accent-warm-lip: #b58d2a;
 
-  --ink-strong: #1e2124;
-  --ink-muted: #4d5359;
-  --ink-soft: #71787d;
+  --ink-strong: #152129;
+  --ink-muted: #425563;
+  --ink-soft: #667b8a;
 
   --sq-light: #e5ded0;
   --sq-dark: #c9c0ac;
@@ -541,33 +541,33 @@
   --board-lip: #5e584d;
   --coord-on-light: #696254;
   --coord-on-dark: #4f493e;
-  --move-indicator: rgba(30, 33, 36, 0.34);
+  --move-indicator: rgba(21, 33, 41, 0.34);
 
-  --duo-green: #3888b3;
-  --duo-green-hover: #4ea0cc;
-  --duo-green-lip: #205c7d;
-  --duo-blue: #c93434;
-  --duo-blue-hover: #db4646;
-  --duo-blue-lip: #8c1e1e;
-  --duo-red: #c93434;
+  --duo-green: #1d8ab8;
+  --duo-green-hover: #2da0d1;
+  --duo-green-lip: #105b7c;
+  --duo-blue: #4668a8;
+  --duo-blue-hover: #597ec2;
+  --duo-blue-lip: #2a4270;
+  --duo-red: #cf3838;
   --duo-red-lip: #8c1e1e;
-  --duo-gold: #e0b241;
-  --duo-gold-lip: #9e7818;
+  --duo-gold: #df9f2b;
+  --duo-gold-lip: #9c6a10;
 
-  --tray-white-bg: #ebe4d5;
-  --tray-white-lip: #807868;
-  --tray-black-bg: #262d32;
-  --tray-black-lip: #101316;
+  --tray-white-bg: #edf2f5;
+  --tray-white-lip: #8a9eac;
+  --tray-black-bg: #202c34;
+  --tray-black-lip: #0d1317;
 
-  --turn-for-white-bg: #20252a;
-  --turn-for-white-lip: #0c0e11;
-  --turn-for-black-bg: #ebe4d5;
-  --turn-for-black-lip: #807868;
+  --turn-for-white-bg: #18232a;
+  --turn-for-white-lip: #0a0f12;
+  --turn-for-black-bg: #edf2f5;
+  --turn-for-black-lip: #8a9eac;
 
-  --arrow-best: #2b8cc4;
-  --arrow-best-glow: rgba(43, 140, 196, 0.9);
-  --arrow-exc: #c93434;
-  --arrow-exc-glow: rgba(201, 52, 52, 0.9);
+  --arrow-best: #1d8ab8;
+  --arrow-best-glow: rgba(29, 138, 184, 0.9);
+  --arrow-exc: #cf3838;
+  --arrow-exc-glow: rgba(207, 56, 56, 0.9);
 }
 
 /* ── Christmas Vibe ── */

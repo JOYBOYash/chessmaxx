@@ -72,8 +72,8 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'iceland-tactics',
     name: 'Iceland Tactics',
-    swatch: ['#ded8c9', '#9e9788', '#cf3232', '#5c8fb0'],
-    lipColor: '#1b2224',
+    swatch: ['#edf2f5', '#8a9eac', '#1d8ab8', '#4668a8'],
+    lipColor: '#152129',
   },
   {
     id: 'christmas-vibe',
