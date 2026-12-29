@@ -5,6 +5,8 @@ import type { PieceSetId, ThemeId } from '../config/skins';
 import type { HintMoveOption } from '../utils/moveEvaluator';
 import { createUniversalSetMaterials, buildOrthoPiece3D, type SetMaterials } from './orthoPieces';
 import { ORTHO_THEME_PALETTES, type OrthoThemeColors } from './orthoThemes';
+import { buildThemeProps, type ThemePropsHandle, type WindRibbonEntry } from './themeProps';
+import { createThemeAtmosphere, type AtmosphereHandle } from './themeAtmosphere';
 import {
   createCarvedSlabTopTexture,
   createCliffWallTexture,
@@ -103,18 +105,19 @@ export class OrthoBoardEngine {
   private keyLight!: THREE.DirectionalLight;
   private rimLight!: THREE.DirectionalLight;
   private brazierLights: THREE.PointLight[] = [];
-  private brazierFlames: THREE.Mesh[] = [];
-  private flameMat!: THREE.MeshBasicMaterial;
-  private flameInnerMat!: THREE.MeshBasicMaterial;
+  private brazierFlames: THREE.Object3D[] = [];
+  private propBobTargets: THREE.Object3D[] = [];
+  private propSpinTargets: THREE.Object3D[] = [];
+  private propPulseLights: THREE.Mesh[] = [];
+  private windRibbons: WindRibbonEntry[] = [];
+  private atmosphere: AtmosphereHandle | null = null;
+  private themeProps: ThemePropsHandle | null = null;
 
   private slabGroup = new THREE.Group();
   private indicatorGroup = new THREE.Group();
   private arrowGroup = new THREE.Group();
   private pieceGroup = new THREE.Group();
   private fxGroup = new THREE.Group();
-  private motes!: THREE.Points;
-  private moteMat!: THREE.PointsMaterial;
-  private moteSeeds: Float32Array = new Float32Array(0);
 
   private lightSqMat!: THREE.MeshStandardMaterial;
   private darkSqMat!: THREE.MeshStandardMaterial;
@@ -238,9 +241,7 @@ export class OrthoBoardEngine {
 
     this.setupLights();
     this.buildSlab();
-    this.buildBraziers();
     this.buildHoverFrame();
-    this.buildMotes();
     this.applyTheme(themeId);
 
     this.scene.add(this.slabGroup);
@@ -249,7 +250,6 @@ export class OrthoBoardEngine {
     this.scene.add(this.arrowGroup);
     this.scene.add(this.pieceGroup);
     this.scene.add(this.fxGroup);
-    this.scene.add(this.motes);
 
     this.updateCamera();
     this.bindEvents();
@@ -365,35 +365,35 @@ export class OrthoBoardEngine {
     // Deep stepped bedrock core underneath
     this.addInkedBlock(10.35, 0.58, 10.35, this.slabDeepMat, 0, -0.82, 0, 0, false);
 
-    // Symmetrical 4-sided fractured cliff ledges & corner pedestals (clean from all 360°!)
+    // Fused fractured cliff ledges & terraced stone overhangs
     const ledges: Array<[number, number, number, number, number, number]> = [
-      [-3.2, -0.45, -5.22, 3.0, 0.72, 1.0],
-      [0.0, -0.48, -5.26, 3.4, 0.78, 0.96],
-      [3.2, -0.45, -5.22, 3.0, 0.72, 1.0],
-      [-3.2, -0.45, 5.22, 3.0, 0.72, 1.0],
-      [0.0, -0.48, 5.26, 3.4, 0.78, 0.96],
-      [3.2, -0.45, 5.22, 3.0, 0.72, 1.0],
-      [-5.22, -0.45, -3.2, 1.0, 0.72, 3.0],
-      [-5.26, -0.48, 0.0, 0.96, 0.78, 3.4],
-      [-5.22, -0.45, 3.2, 1.0, 0.72, 3.0],
-      [5.22, -0.45, -3.2, 1.0, 0.72, 3.0],
-      [5.26, -0.48, 0.0, 0.96, 0.78, 3.4],
-      [5.22, -0.45, 3.2, 1.0, 0.72, 3.0],
+      [-3.8, -0.44, -5.22, 3.2, 0.72, 1.0],
+      [-0.7, -0.52, -5.3, 3.4, 0.84, 0.94],
+      [2.6, -0.42, -5.2, 3.5, 0.68, 1.04],
+      [-3.8, -0.48, 5.22, 3.3, 0.76, 1.0],
+      [-0.6, -0.4, 5.3, 3.2, 0.68, 1.08],
+      [2.7, -0.52, 5.24, 3.5, 0.82, 0.98],
+      [-5.22, -0.46, -3.2, 1.0, 0.74, 3.5],
+      [-5.3, -0.38, 0.1, 0.94, 0.64, 3.4],
+      [-5.2, -0.52, 3.3, 1.04, 0.84, 3.2],
+      [5.22, -0.44, -3.2, 1.0, 0.72, 3.4],
+      [5.3, -0.52, 0.2, 0.96, 0.82, 3.2],
+      [5.2, -0.4, 3.4, 1.02, 0.66, 3.3],
       [-5.06, -0.25, -5.06, 1.62, 0.62, 1.62],
-      [5.06, -0.25, -5.06, 1.62, 0.62, 1.62],
-      [-5.06, -0.25, 5.06, 1.62, 0.62, 1.62],
-      [5.06, -0.25, 5.06, 1.62, 0.62, 1.62],
+      [5.06, -0.29, -5.06, 1.6, 0.68, 1.6],
+      [-5.06, -0.27, 5.06, 1.58, 0.66, 1.58],
+      [5.06, -0.23, 5.06, 1.64, 0.6, 1.64],
     ];
     for (const [x, y, z, w, h, d] of ledges) {
       this.addInkedBlock(w, h, d, [this.slabSideMat, this.slabSideMat, this.slabTopMat, this.slabDeepMat, this.slabSideMat, this.slabSideMat], x, y, z);
     }
 
-    // Symmetrical recessed glossy water/ice channels hugging all 4 sides cleanly
+    // Recessed glossy water/ice channels hugging the outer rim
     const pools: Array<[number, number, number, number]> = [
-      [0, -4.82, 5.4, 0.68],
-      [0, 4.82, 5.4, 0.68],
-      [-4.82, 0, 0.68, 5.4],
-      [4.82, 0, 0.68, 5.4],
+      [-1.0, -4.8, 5.5, 0.74],
+      [-4.82, -1.3, 0.74, 4.8],
+      [4.82, 1.5, 0.74, 4.4],
+      [2.2, 4.82, 3.2, 0.7],
     ];
     for (const [x, z, w, d] of pools) {
       const pool = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), this.waterMat);
@@ -409,30 +409,7 @@ export class OrthoBoardEngine {
       this.slabGroup.add(frame);
     }
 
-    // Symmetrical sculpted slate corner plinth caps
-    const rocks: Array<[number, number, number, number, number]> = [
-      [-5.06, 0.09, -5.06, 0.42, 0.48],
-      [5.06, 0.09, -5.06, 0.42, 0.48],
-      [-5.06, 0.09, 5.06, 0.42, 0.48],
-      [5.06, 0.09, 5.06, 0.42, 0.48],
-    ];
-    for (let i = 0; i < rocks.length; i++) {
-      const [x, y, z, rad, sy] = rocks[i];
-      const rGeom = new THREE.DodecahedronGeometry(rad, 0);
-      const rMesh = new THREE.Mesh(rGeom, this.rockMat);
-      rMesh.scale.set(1.2, sy, 1.05);
-      rMesh.position.set(x, y, z);
-      rMesh.rotation.set(0.2 * i, i * 1.1, 0.15);
-      rMesh.castShadow = true;
-      rMesh.receiveShadow = true;
-      this.slabGroup.add(rMesh);
-
-      const rEdge = new THREE.LineSegments(new THREE.EdgesGeometry(rGeom, 16), this.inkLineMat);
-      rEdge.scale.copy(rMesh.scale);
-      rEdge.position.copy(rMesh.position);
-      rEdge.rotation.copy(rMesh.rotation);
-      this.slabGroup.add(rEdge);
-    }
+    // Corner pedestals stay clean so per-theme props (trees, lanterns, crystals, gifts) sit flush!
 
     // Crisp continuous tactical perimeter rim line hugging the 8x8 arena
     const barThick = 0.068;
@@ -501,76 +478,11 @@ export class OrthoBoardEngine {
     }
   }
 
-  private buildBraziers() {
-    // 4 low-profile symmetrical corner braziers anchored flush onto each corner pedestal
-    // (looks crisp and balanced from all 360° angles with zero sticking-out arms!)
-    const ironMat = new THREE.MeshStandardMaterial({ color: '#39414f', roughness: 0.45, metalness: 0.65 });
-    this.flameMat = new THREE.MeshBasicMaterial({ color: '#ff8a24', transparent: true, opacity: 0.92 });
-    this.flameInnerMat = new THREE.MeshBasicMaterial({ color: '#fff3a1', transparent: true, opacity: 0.96 });
-
-    const corners: Array<[number, number]> = [
-      [-5.06, -5.06],
-      [5.06, -5.06],
-      [-5.06, 5.06],
-      [5.06, 5.06],
-    ];
-
-    for (const [cx, cz] of corners) {
-      const g = new THREE.Group();
-
-      // Compact stone-and-iron brazier cup seated flush on top of corner cap
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.2, 8), ironMat);
-      bowl.position.set(cx, 0.34, cz);
-      bowl.castShadow = true;
-      g.add(bowl);
-
-      // Subtle glowing stylized corner flame
-      const outer = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 10), this.flameMat);
-      outer.position.set(cx, 0.64, cz);
-      g.add(outer);
-      this.brazierFlames.push(outer);
-
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 8), this.flameInnerMat);
-      inner.position.set(cx, 0.58, cz);
-      g.add(inner);
-      this.brazierFlames.push(inner);
-
-      this.slabGroup.add(g);
-    }
-  }
-
   private buildHoverFrame() {
     const geom = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.95, 0.04, 0.95));
     const mat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.78 });
     this.hoverMesh = new THREE.LineSegments(geom, mat);
     this.hoverMesh.visible = false;
-  }
-
-  private buildMotes() {
-    const count = 48;
-    const pos = new Float32Array(count * 3);
-    this.moteSeeds = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const x = (Math.random() - 0.5) * 15;
-      const y = Math.random() * 4.5 - 0.6;
-      const z = (Math.random() - 0.5) * 15;
-      pos[i * 3] = x;
-      pos[i * 3 + 1] = y;
-      pos[i * 3 + 2] = z;
-      this.moteSeeds[i * 3] = 0.25 + Math.random() * 0.45;
-      this.moteSeeds[i * 3 + 1] = Math.random() * Math.PI * 2;
-      this.moteSeeds[i * 3 + 2] = x;
-    }
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.moteMat = new THREE.PointsMaterial({
-      color: this.palette.moteColor,
-      size: 0.14,
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false,
-    });
-    this.motes = new THREE.Points(geom, this.moteMat);
   }
 
   public applyTheme(themeId: ThemeId) {
@@ -617,14 +529,29 @@ export class OrthoBoardEngine {
     this.waterMat.needsUpdate = true;
     this.rockMat.color.set(p.rockHex);
     this.inkLineMat.color.set(p.inkHex);
-    this.moteMat.color.set(p.moteColor);
 
-    // Match twin corner brazier glow to theme vibe!
-    const flameOuter = themeId === 'manga' ? '#e2e8f0' : themeId === 'anime' ? '#ff5994' : themeId === 'synth-neon' ? '#22d3ee' : themeId === 'iceland-tactics' ? '#58c4f6' : p.sparkColors[0];
-    const flameCore = themeId === 'manga' ? '#ffffff' : '#fff8cf';
-    this.flameMat.color.set(flameOuter);
-    this.flameInnerMat.color.set(flameCore);
-    for (const l of this.brazierLights) l.color.set(flameOuter);
+    // Swap per-theme 3D side & corner props cleanly
+    if (this.themeProps) {
+      this.slabGroup.remove(this.themeProps.group);
+      this.themeProps.dispose();
+      this.themeProps = null;
+    }
+    this.themeProps = buildThemeProps(themeId, p);
+    this.slabGroup.add(this.themeProps.group);
+    this.brazierFlames = this.themeProps.flames;
+    this.propBobTargets = this.themeProps.bobTargets;
+    this.propSpinTargets = this.themeProps.spinTargets;
+    this.propPulseLights = this.themeProps.pulseLights;
+    this.windRibbons = this.themeProps.windRibbons;
+
+    if (this.atmosphere) {
+      this.scene.remove(this.atmosphere.points);
+      this.atmosphere.dispose();
+      this.atmosphere = null;
+    }
+    this.atmosphere = createThemeAtmosphere(this.themeProps.weatherMode, this.renderer.getPixelRatio());
+    this.scene.add(this.atmosphere.points);
+    for (const l of this.brazierLights) l.color.set(p.sparkColors[0]);
 
     for (const item of this.labelMats) {
       item.mat.color.set(item.isLightSide ? p.coordLight : p.coordDark);
@@ -1006,7 +933,12 @@ export class OrthoBoardEngine {
     if (this.autoRotate) {
       this.targetYaw += dt * 0.08;
       this.camYaw = this.targetYaw;
-      this.targetPitch = 0.72;
+      // Slightly higher pitch + gentle orthographic span compensation so the board's
+      // apparent size stays crisp and steady across 360° instead of pulsing/squishing!
+      this.targetPitch = 0.84;
+      const spanFactor = Math.abs(Math.cos(this.camYaw)) + Math.abs(Math.sin(this.camYaw));
+      const baseFrustum = this.cameraAngle === 'front' ? FRONT_FRUSTUM : ISO_FRUSTUM;
+      this.targetFrustum = (baseFrustum / this.zoomScale) * (0.68 + spanFactor * 0.24);
     } else {
       this.camYaw += (this.targetYaw - this.camYaw) * lerpSpeed;
     }
@@ -1022,26 +954,47 @@ export class OrthoBoardEngine {
       f.scale.set(pulse, 0.9 + pulse * 0.16, pulse);
     }
 
-    // Gentle idle levitation on Rook/Bishop/Queen relic orbs
+    // Gentle idle levitation on Rook/Bishop/Queen relic orbs & theme props
     for (const obj of this.bobTargets) {
       const base = (obj.userData.baseY as number) ?? obj.position.y;
       const phase = (obj.userData.phase as number) ?? 0;
       obj.position.y = base + Math.sin(this.clockTime * 2.3 + phase) * 0.045;
       obj.rotation.y += dt * 0.8;
     }
-
-    // Drifting ambient motes
-    const posAttr = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const arr = posAttr.array as Float32Array;
-    for (let i = 0; i < posAttr.count; i++) {
-      const spd = this.moteSeeds[i * 3];
-      const ph = this.moteSeeds[i * 3 + 1];
-      const baseX = this.moteSeeds[i * 3 + 2];
-      arr[i * 3 + 1] += spd * dt;
-      arr[i * 3] = baseX + Math.sin(this.clockTime * 0.7 + ph) * 0.35;
-      if (arr[i * 3 + 1] > 4.2) arr[i * 3 + 1] = -0.6;
+    for (const obj of this.propBobTargets) {
+      const base = (obj.userData.baseY as number) ?? obj.position.y;
+      const phase = (obj.userData.phase as number) ?? 0;
+      const isGhost = Boolean(obj.userData.isGhost);
+      obj.position.y = base + Math.sin(this.clockTime * 1.9 + phase) * 0.065;
+      if (isGhost) obj.rotation.z = Math.sin(this.clockTime * 1.6 + phase) * 0.07;
+      else if (!obj.userData.noSpin) obj.rotation.y += dt * 0.9;
     }
-    posAttr.needsUpdate = true;
+    for (const obj of this.propSpinTargets) {
+      obj.rotation.y += dt * 0.65;
+    }
+    for (let i = 0; i < this.propPulseLights.length; i++) {
+      const bulb = this.propPulseLights[i];
+      const ph = (bulb.userData.phase as number) ?? i * 0.7;
+      const s = 0.84 + Math.sin(this.clockTime * 3.8 + ph) * 0.28;
+      bulb.scale.setScalar(s);
+    }
+    const cotPitch = Math.cos(this.camPitch) / Math.max(0.15, Math.sin(this.camPitch));
+    const camCotX = Math.sin(this.camYaw) * cotPitch;
+    const camCotZ = Math.cos(this.camYaw) * cotPitch;
+
+    for (const wr of this.windRibbons) {
+      wr.mat.uniforms.uCamCotXZ.value.set(camCotX, camCotZ);
+      // Fleeting gusts: sweep cleanly across during first 46% of each cycle, rest quietly for the remainder
+      const cycle = (this.clockTime * wr.speed * 0.58 + wr.phase) % 1;
+      const activeSpan = 0.46;
+      if (cycle <= activeSpan) {
+        wr.mat.uniforms.uHead.value = -0.1 + (cycle / activeSpan) * (1.2 + wr.length);
+      } else {
+        wr.mat.uniforms.uHead.value = -1.0;
+      }
+    }
+
+    this.atmosphere?.update(this.clockTime, dt, camCotX, camCotZ);
 
     // Smooth piece move hops / quick drag settles
     for (let i = this.activeHops.length - 1; i >= 0; i--) {
@@ -1302,7 +1255,17 @@ export class OrthoBoardEngine {
     window.removeEventListener('resize', this.onResize);
     this.resizeObserver?.disconnect();
     for (const t of this.themeTexs) t.dispose();
+    if (this.themeProps) {
+      this.slabGroup.remove(this.themeProps.group);
+      this.themeProps.dispose();
+      this.themeProps = null;
+    }
     this.shadowTex.dispose();
+    if (this.atmosphere) {
+      this.scene.remove(this.atmosphere.points);
+      this.atmosphere.dispose();
+      this.atmosphere = null;
+    }
     this.setMats.dispose();
     this.toonGrad.dispose();
     this.envRT.dispose();
