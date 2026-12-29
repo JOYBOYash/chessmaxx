@@ -147,6 +147,7 @@ export class OrthoBoardEngine {
   private targetFrustum = ISO_FRUSTUM;
   private zoomScale = 1.0; // 1.0 = full island, up to 2.25 = crisp close-up (no panning!)
   private allowZoom = true;
+  private autoRotate = false;
   private cachedW = 640;
   private cachedH = 640;
   private lastProjFrustum = -1;
@@ -649,6 +650,19 @@ export class OrthoBoardEngine {
     this.targetFrustum = baseFrustum / this.zoomScale;
   }
 
+  public setAutoRotate(enabled: boolean) {
+    if (this.autoRotate === enabled) return;
+    this.autoRotate = enabled;
+    if (!enabled) {
+      this.syncTargetCamera();
+      const twoPi = Math.PI * 2;
+      let diff = (this.camYaw - this.targetYaw) % twoPi;
+      if (diff > Math.PI) diff -= twoPi;
+      if (diff < -Math.PI) diff += twoPi;
+      this.camYaw = this.targetYaw + diff;
+    }
+  }
+
   public setAllowZoom(allow: boolean) {
     this.allowZoom = allow;
     if (!allow && this.zoomScale !== 1.0) {
@@ -983,7 +997,12 @@ export class OrthoBoardEngine {
 
     // Smoothly interpolate between ISO <-> FRONT presets and 180 deg turn flips
     const lerpSpeed = Math.min(1, dt * 6.5);
-    this.camYaw += (this.targetYaw - this.camYaw) * lerpSpeed;
+    if (this.autoRotate) {
+      this.targetYaw += dt * 0.08;
+      this.camYaw = this.targetYaw;
+    } else {
+      this.camYaw += (this.targetYaw - this.camYaw) * lerpSpeed;
+    }
     this.camPitch += (this.targetPitch - this.camPitch) * lerpSpeed;
     this.camFrustum += (this.targetFrustum - this.camFrustum) * lerpSpeed;
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
@@ -1082,7 +1101,11 @@ export class OrthoBoardEngine {
   }
 
   private onWheel = (e: WheelEvent) => {
-    if (!this.allowZoom) return;
+    if (!this.allowZoom) {
+      // Stop trackpad pinch-zoom (ctrl+wheel) from shrinking the viewport on menu boards
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+      return;
+    }
     e.preventDefault();
     const delta = e.deltaY > 0 ? -0.14 : 0.14;
     this.setZoom(this.zoomScale + delta);

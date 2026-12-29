@@ -67,6 +67,11 @@
   --duo-gold: #f5bf24;
   --duo-gold-lip: #ba8b0d;
 
+  --on-green: #ffffff;
+  --on-blue: #ffffff;
+  --on-red: #ffffff;
+  --on-gold: #3a2b00;
+
   --tray-white-bg: #f4eee0;
   --tray-white-lip: #8c7f67;
   --tray-black-bg: #223035;
@@ -168,6 +173,8 @@
   --duo-red-lip: #be123c;
   --duo-gold: #fbbf24;
   --duo-gold-lip: #b88208;
+  --on-blue: #051829;
+  --on-gold: #2c1e00;
 
   --tray-white-bg: #223252;
   --tray-white-lip: #0b1222;
@@ -323,6 +330,10 @@
   --duo-red-lip: #1e293b;
   --duo-gold: #e2e8f0;
   --duo-gold-lip: #64748b;
+  --on-green: #08090c;
+  --on-blue: #08090c;
+  --on-red: #ffffff;
+  --on-gold: #08090c;
 
   --tray-white-bg: #222630;
   --tray-white-lip: #06070a;
@@ -476,6 +487,8 @@
   --duo-red-lip: #ad1839;
   --duo-gold: #ffbe3b;
   --duo-gold-lip: #b57b09;
+  --on-green: #041d26;
+  --on-gold: #2b1800;
 
   --tray-white-bg: #222845;
   --tray-white-lip: #0a0c18;

@@ -30,11 +30,12 @@ import {
 } from '../pvp/pvpUtils';
 import type { ColorPreference, PvpRoomState, TimeControlId } from '../pvp/types';
 import { ActionButton } from './ActionButton';
-import { ChessPiece } from './ChessPiece';
+import { PieceIcon } from './PieceIcon';
 import { EndScreen, type EndPhase, type PvpEndSummary } from './EndScreen';
 import { Ortho3DBoard } from './Ortho3DBoard';
 import type { ScreenFXTrigger } from './ScreenFX';
 import { CrownIcon } from './StatIcons';
+import { DEFAULT_BLACK_AVATAR, DEFAULT_WHITE_AVATAR } from '../config/avatars';
 import { useAuth } from '../context/AuthContext';
 
 export interface PvpMatchEndInfo {
@@ -758,7 +759,21 @@ export const PvpView: React.FC<PvpViewProps> = ({
     };
 
     return (
-      <div className="app-stage">
+      <div className="app-stage pvp-lobby-stage">
+        {/* Back button sits cleanly outside the card so the menu stays uncrowded */}
+        <button
+          type="button"
+          className="pvp-back-floating"
+          onClick={room ? handleLeaveRoom : handleExitToMenu}
+          aria-label={room ? 'Back to lobby' : 'Back to menu'}
+          title={room ? 'Back' : 'Menu'}
+        >
+          <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          <span>{room ? 'Back' : 'Menu'}</span>
+        </button>
+
         {/* Same centered isometric non-zoomable 3D board + clean Board & Set arrow switchers below */}
         <section className="board-column pvp-board-col" aria-label="Chess board preview">
           <Ortho3DBoard
@@ -768,6 +783,7 @@ export const PvpView: React.FC<PvpViewProps> = ({
             flipped={false}
             cameraAngle="iso"
             allowZoom={false}
+            autoRotate
             selectedSquare={null}
             legalTargets={[]}
             lastFrom={null}
@@ -818,7 +834,7 @@ export const PvpView: React.FC<PvpViewProps> = ({
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
                 </button>
                 <span className="pvp-cycle-label" title={activeSet.name}>
-                  <ChessPiece type="n" color="w" className="pvp-cycle-piece" />
+                  <PieceIcon type="n" color="w" pieceSet={activeSet.id} className="pvp-cycle-piece" />
                   <span>{activeSet.name}</span>
                 </span>
                 <button
@@ -839,17 +855,6 @@ export const PvpView: React.FC<PvpViewProps> = ({
           <div className="play-panel pvp-menu-panel">
             <div className="pvp-menu-header">
               <div className="pvp-menu-brand">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={room ? handleLeaveRoom : handleExitToMenu}
-                  aria-label={room ? 'Back to lobby' : 'Back to menu'}
-                  title={room ? 'Back' : 'Menu'}
-                >
-                  <svg viewBox="0 0 24 24" className="icon-svg" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                </button>
                 <span className="brawl-mode-badge">VS PLAYER</span>
               </div>
 
@@ -960,9 +965,10 @@ export const PvpView: React.FC<PvpViewProps> = ({
                             {opt === 'random' ? (
                               <span className="pvp-random-dot" aria-hidden="true" />
                             ) : (
-                              <ChessPiece
+                              <PieceIcon
                                 type="k"
                                 color={opt === 'white' ? 'w' : 'b'}
+                                useClassicStudio
                                 className="pvp-color-piece"
                               />
                             )}
@@ -981,11 +987,13 @@ export const PvpView: React.FC<PvpViewProps> = ({
                             type="button"
                             role="radio"
                             aria-checked={timeControl === tc.id}
-                            className={`pvp-time-btn${timeControl === tc.id ? ' is-selected' : ''}`}
+                            aria-label={tc.id === 'untimed' ? 'Untimed' : `${tc.label} ${tc.subLabel}`.trim()}
+                            title={tc.id === 'untimed' ? 'Untimed' : undefined}
+                            className={`pvp-time-btn${tc.id === 'untimed' ? ' is-untimed' : ''}${timeControl === tc.id ? ' is-selected' : ''}`}
                             onClick={() => setTimeControl(tc.id)}
                           >
                             <span className="pvp-time-main">{tc.label}</span>
-                            <span className="pvp-time-sub">{tc.subLabel}</span>
+                            {tc.subLabel && <span className="pvp-time-sub">{tc.subLabel}</span>}
                           </button>
                         ))}
                       </div>
@@ -1053,7 +1061,7 @@ export const PvpView: React.FC<PvpViewProps> = ({
 
                 <div className="pvp-seats-list">
                   <div className="pvp-seat-row is-ready">
-                    <ChessPiece type="k" color={room.hostColor} className="pvp-seat-piece" />
+                    <PieceIcon type="k" color={room.hostColor} useClassicStudio className="pvp-seat-piece" />
                     <span className="pvp-seat-name">{room.host.name}</span>
                     <span className="pvp-seat-tag">{room.hostColor === 'w' ? 'White' : 'Black'}</span>
                   </div>
@@ -1063,9 +1071,10 @@ export const PvpView: React.FC<PvpViewProps> = ({
                   </div>
 
                   <div className="pvp-seat-row is-waiting">
-                    <ChessPiece
+                    <PieceIcon
                       type="k"
                       color={room.hostColor === 'w' ? 'b' : 'w'}
+                      useClassicStudio
                       className="pvp-seat-piece"
                     />
                     <span className="pvp-seat-name">Waiting for friend...</span>
@@ -1268,23 +1277,23 @@ export const PvpView: React.FC<PvpViewProps> = ({
           {/* Clean padded top row: circular avatar | title | circular avatar */}
           <div className="vsf-top-row">
             <div className="vsf-corner-pic vsf-corner-left">
-              {whitePlayer?.avatarUrl ? (
-                <img src={whitePlayer.avatarUrl} alt="" className="vsf-corner-img" />
-              ) : (
-                <ChessPiece type="k" color="w" className="vsf-corner-piece" />
-              )}
+              <img
+                src={whitePlayer?.avatarUrl || DEFAULT_WHITE_AVATAR}
+                alt=""
+                className="vsf-corner-img"
+              />
             </div>
 
             <div className="vsf-headline">
-              {presetLabel === 'Untimed' ? 'Match Start' : `${presetLabel} Match`}
+              {room.timeControl === 'untimed' ? 'Match Start' : `${presetLabel} Match`}
             </div>
 
             <div className="vsf-corner-pic vsf-corner-right">
-              {blackPlayer?.avatarUrl ? (
-                <img src={blackPlayer.avatarUrl} alt="" className="vsf-corner-img" />
-              ) : (
-                <ChessPiece type="k" color="b" className="vsf-corner-piece" />
-              )}
+              <img
+                src={blackPlayer?.avatarUrl || DEFAULT_BLACK_AVATAR}
+                alt=""
+                className="vsf-corner-img"
+              />
             </div>
           </div>
 
@@ -1292,11 +1301,11 @@ export const PvpView: React.FC<PvpViewProps> = ({
           <div className="vsf-stage-grid">
             <div className="vsf-player vsf-player-left">
               <div className="vsf-hex-frame hex-slate">
-                {whitePlayer?.avatarUrl ? (
-                  <img src={whitePlayer.avatarUrl} alt="" className="vsf-hex-img" />
-                ) : (
-                  <ChessPiece type="k" color="w" className="vsf-hex-piece" />
-                )}
+                <img
+                  src={whitePlayer?.avatarUrl || DEFAULT_WHITE_AVATAR}
+                  alt=""
+                  className="vsf-hex-img"
+                />
               </div>
               <div className="vsf-player-meta">
                 <span className="vsf-player-name">{whitePlayer?.name ?? 'White'}</span>
@@ -1352,11 +1361,11 @@ export const PvpView: React.FC<PvpViewProps> = ({
                 </span>
               </div>
               <div className="vsf-hex-frame hex-violet">
-                {blackPlayer?.avatarUrl ? (
-                  <img src={blackPlayer.avatarUrl} alt="" className="vsf-hex-img" />
-                ) : (
-                  <ChessPiece type="k" color="b" className="vsf-hex-piece" />
-                )}
+                <img
+                  src={blackPlayer?.avatarUrl || DEFAULT_BLACK_AVATAR}
+                  alt=""
+                  className="vsf-hex-img"
+                />
               </div>
             </div>
           </div>
@@ -1396,7 +1405,7 @@ export const PvpView: React.FC<PvpViewProps> = ({
                   .join(' ')}
               >
                 <div className="pile-owner-emblem" aria-hidden="true">
-                  <ChessPiece type="k" color={p.color} className="pile-emblem-svg" />
+                  <PieceIcon type="k" color={p.color} useClassicStudio className="pile-emblem-svg" />
                 </div>
                 <span className="pvp-chip-name">{p.name}</span>
                 <div className={`tray-score-header${p.adv > 0 ? ' header-leading' : ''}`}>

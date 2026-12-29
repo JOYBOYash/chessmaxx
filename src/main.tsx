@@ -13,6 +13,19 @@ import './styles/arcade-fx.css';
 applyActiveSeasonTheme();
 applyThemeId(loadSkinSelection().themeId);
 
+// Block browser-level trackpad pinch-zoom & overscroll gesture zoom while keeping
+// intentional in-game 3D board wheel zoom handled inside OrthoBoardEngine.
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  },
+  { passive: false },
+);
+['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+  document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>

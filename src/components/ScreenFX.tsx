@@ -221,101 +221,93 @@ export const ScreenFX: React.FC<ScreenFXProps> = ({
         </div>
       )}
 
-      {/* Centered Hero Comic Splash */}
-      <div className="fxc-stage-anchor">
-        {/* BLUNDER: Jagged double-spiked flame clash plate + lightning bolt */}
-        {effectKey === 'blunder' && (
-          <svg className="fxc-plate-svg fxc-plate-clash" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid meet">
-            <defs>
-              <linearGradient id={`fxc-bl-grad-${effect.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={palette.primary} />
-                <stop offset="100%" stopColor={palette.secondary} />
-              </linearGradient>
-              <pattern id={`fxc-bl-dots-${effect.key}`} width="10" height="10" patternUnits="userSpaceOnUse">
-                <circle cx="5" cy="5" r="2.2" fill={palette.ink} opacity="0.22" />
-              </pattern>
-            </defs>
-            <polygon
-              points="18,46 92,84 128,18 190,74 260,34 320,66 392,16 446,72 528,28 548,86 626,42 560,132 618,176 526,184 484,228 422,180 342,226 290,176 218,224 176,178 96,214 102,164 22,160 88,120"
-              fill={palette.ink}
-            />
-            <polygon
-              points="48,66 108,96 142,40 198,88 262,56 320,82 384,38 438,88 510,50 532,98 594,64 538,132 582,164 510,168 474,202 418,164 344,202 292,162 224,198 184,162 118,188 122,152 54,148 108,120"
-              fill={`url(#fxc-bl-grad-${effect.key})`}
-            />
-            <polygon
-              points="48,66 108,96 142,40 198,88 262,56 320,82 384,38 438,88 510,50 532,98 594,64 538,132 582,164 510,168 474,202 418,164 344,202 292,162 224,198 184,162 118,188 122,152 54,148 108,120"
-              fill={`url(#fxc-bl-dots-${effect.key})`}
-            />
-          </svg>
+      {/* Centered Hero Kinetic Impact Banner (clean Persona/SF6-inspired slashes, zero jagged spikes!) */}
+      <div className={`fxc-stage-anchor fxc-anchor-${effectKey}`}>
+        {/* EXCELLENT: Clean twin beveled shimmer bar + star gleam flare */}
+        {effectKey === 'excellent' && (
+          <div className="fxc-banner fxc-banner-excellent" aria-hidden="true">
+            <span className="fxc-bar-shadow" />
+            <span className="fxc-bar-main" />
+            <span className="fxc-bar-glint" />
+            <span className="fxc-accent-line fxc-line-top" />
+            <span className="fxc-accent-line fxc-line-bot" />
+          </div>
         )}
 
-        {/* CHECKMATE: Razor-sharp comic K.O. spike burst */}
+        {/* CHECKMATE: Championship double-skewed impact slash + razor beam + glowing edge bars */}
         {effectKey === 'checkmate' && (
-          <svg className="fxc-plate-svg fxc-plate-ko" viewBox="0 0 680 280" preserveAspectRatio="xMidYMid meet">
-            <defs>
-              <linearGradient id={`fxc-ko-grad-${effect.key}`} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor={palette.tertiary} />
-                <stop offset="55%" stopColor={palette.primary} />
-                <stop offset="100%" stopColor={palette.secondary} />
-              </linearGradient>
-              <pattern id={`fxc-ko-dots-${effect.key}`} width="11" height="11" patternUnits="userSpaceOnUse">
-                <circle cx="4" cy="4" r="2.1" fill="#ffffff" opacity="0.24" />
-              </pattern>
-            </defs>
-            <polygon
-              points="20,92 146,112 104,26 226,96 296,10 344,88 456,14 446,96 588,36 534,116 664,104 548,164 636,226 496,204 476,270 374,208 294,266 250,202 126,250 156,184 18,196 130,148"
-              fill={palette.ink}
-            />
-            <polygon
-              points="64,108 168,124 134,54 236,112 298,38 344,104 434,42 428,112 544,64 504,128 612,120 518,162 586,206 476,188 462,240 374,190 302,238 262,188 164,222 186,170 68,178 158,144"
-              fill={`url(#fxc-ko-grad-${effect.key})`}
-            />
-            <polygon
-              points="64,108 168,124 134,54 236,112 298,38 344,104 434,42 428,112 544,64 504,128 612,120 518,162 586,206 476,188 462,240 374,190 302,238 262,188 164,222 186,170 68,178 158,144"
-              fill={`url(#fxc-ko-dots-${effect.key})`}
-            />
-          </svg>
+          <div className="fxc-banner fxc-banner-checkmate" aria-hidden="true">
+            <span className="fxc-cm-blade fxc-cm-blade-a" />
+            <span className="fxc-cm-blade fxc-cm-blade-b" />
+            <span className="fxc-cm-strip" />
+            <span className="fxc-cm-halftone" />
+            <span className="fxc-cm-laser" />
+          </div>
         )}
 
-        {/* CHECK: Horned angular comic warning badge */}
+        {/* BLUNDER: Cracked split crimson impact banner + lightning fissure SVG */}
+        {effectKey === 'blunder' && (
+          <div className="fxc-banner fxc-banner-blunder" aria-hidden="true">
+            <span className="fxc-bl-shard fxc-bl-left" />
+            <span className="fxc-bl-shard fxc-bl-right" />
+            <span className="fxc-bl-stripe" />
+            <svg className="fxc-bl-crack-svg" viewBox="0 0 640 200" preserveAspectRatio="none">
+              <polyline
+                points="332,0 314,48 340,86 298,132 324,200"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.92"
+              />
+              <polyline
+                points="318,74 268,94 242,84"
+                fill="none"
+                stroke={palette.secondary}
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                opacity="0.82"
+              />
+              <polyline
+                points="322,126 376,108 408,120"
+                fill="none"
+                stroke={palette.secondary}
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                opacity="0.82"
+              />
+            </svg>
+          </div>
+        )}
+
+        {/* CHECK: Tactical angled hazard bar flanked by animated chevrons */}
         {effectKey === 'check' && (
-          <svg className="fxc-plate-svg fxc-plate-check" viewBox="0 0 560 190" preserveAspectRatio="xMidYMid meet">
-            <polygon
-              points="16,136 90,62 66,18 176,56 280,14 384,56 494,18 470,62 544,136 446,144 378,176 280,152 182,176 114,144"
-              fill={palette.ink}
-            />
-            <polygon
-              points="46,124 114,66 104,40 190,68 280,34 370,68 456,40 446,66 514,124 432,130 370,156 280,136 190,156 128,130"
-              fill={palette.secondary}
-            />
-          </svg>
+          <div className="fxc-banner fxc-banner-check" aria-hidden="true">
+            <span className="fxc-ck-plate" />
+            <span className="fxc-ck-band" />
+            <span className="fxc-ck-chevrons fxc-ck-left">
+              <i /><i /><i />
+            </span>
+            <span className="fxc-ck-chevrons fxc-ck-right">
+              <i /><i /><i />
+            </span>
+          </div>
         )}
 
-        {/* MISS: Diagonal flame-tipped comic brush slash */}
+        {/* MISS: Sweeping kinetic diagonal brush ribbon + parallel echo streaks */}
         {effectKey === 'miss' && (
-          <svg className="fxc-plate-svg fxc-plate-slash" viewBox="0 0 620 170" preserveAspectRatio="xMidYMid meet">
-            <defs>
-              <linearGradient id={`fxc-ms-grad-${effect.key}`} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor={palette.primary} />
-                <stop offset="55%" stopColor={palette.secondary} />
-                <stop offset="100%" stopColor={palette.tertiary} />
-              </linearGradient>
-            </defs>
-            <polygon
-              points="8,118 98,42 152,60 546,14 612,56 518,128 454,116 74,158"
-              fill={palette.ink}
-            />
-            <polygon
-              points="40,112 118,56 164,70 532,32 580,62 496,116 442,106 86,142"
-              fill={`url(#fxc-ms-grad-${effect.key})`}
-            />
-          </svg>
+          <div className="fxc-banner fxc-banner-miss" aria-hidden="true">
+            <span className="fxc-ms-echo fxc-ms-echo-a" />
+            <span className="fxc-ms-ribbon" />
+            <span className="fxc-ms-echo fxc-ms-echo-b" />
+          </div>
         )}
 
-        {/* Hero Typography */}
-        <div className={`fxc-title fxc-title-${effectKey}`} data-text={labelText}>
-          <span>{labelText}</span>
+        {/* Dual-layer Hero Typography (stroke strictly behind fill so letters stay razor sharp!) */}
+        <div className={`fxc-title fxc-title-${effectKey}`} aria-label={labelText}>
+          <span className="fxc-txt-stroke" aria-hidden="true">{labelText}</span>
+          <span className="fxc-txt-fill">{labelText}</span>
         </div>
       </div>
     </div>

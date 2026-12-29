@@ -27,12 +27,13 @@ import {
 import type { PieceSetId, ThemeId } from '../config/skins';
 import type { CameraAngleMode, OrthoBoardPiece } from '../three/OrthoBoardEngine';
 import { ActionButton } from './ActionButton';
-import { ChessPiece } from './ChessPiece';
+import { PieceIcon } from './PieceIcon';
 import { Ortho3DBoard } from './Ortho3DBoard';
 import { TrophyIcon } from './StatIcons';
 
 export interface BrawlRunEndInfo {
   outcome: 'defeat' | 'victory';
+  reason: 'checkmate' | 'resign' | 'timeout';
   subtitle: string;
   score: number;
   captures: number;
@@ -156,7 +157,13 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   }, []);
 
   const finishRun = useCallback(
-    (finalState: BrawlState, outcome: 'defeat' | 'victory', subtitle: string) => {
+    (
+      finalState: BrawlState,
+      outcome: 'defeat' | 'victory',
+      subtitle: string,
+      reason: 'checkmate' | 'resign' | 'timeout' = 'checkmate',
+      skipRecord = false,
+    ) => {
       if (runEndedRef.current) return;
       runEndedRef.current = true;
       if (enemyTimerRef.current) {
@@ -171,19 +178,22 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
         finalState.difficulty,
         finalState.botLevel,
       );
-      const updated = saveBrawlRecord(
-        finalState.difficulty,
-        finalState.score,
-        finalState.format,
-        finalState.botLevel,
-      );
-      const nextBest = getBestScoreFor(
-        updated,
-        finalState.format,
-        finalState.difficulty,
-        finalState.botLevel,
-      );
-      setRecords(updated);
+      let nextBest = prevBest;
+      if (!skipRecord) {
+        const updated = saveBrawlRecord(
+          finalState.difficulty,
+          finalState.score,
+          finalState.format,
+          finalState.botLevel,
+        );
+        nextBest = getBestScoreFor(
+          updated,
+          finalState.format,
+          finalState.difficulty,
+          finalState.botLevel,
+        );
+        setRecords(updated);
+      }
       playGameOverSound(outcome === 'victory' ? 'victory' : 'defeat');
       setBoardShake(true);
       window.setTimeout(() => setBoardShake(false), 320);
@@ -191,14 +201,15 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
       window.setTimeout(() => {
         onRunEnd({
           outcome,
+          reason,
           subtitle,
           score: finalState.score,
           captures: finalState.captures,
           wave: finalState.wave,
           bestScore: nextBest,
-          isNewBest: finalState.score > prevBest && finalState.score > 0,
+          isNewBest: !skipRecord && finalState.score > prevBest && finalState.score > 0,
         });
-      }, 420);
+      }, 360);
     },
     [onRunEnd],
   );
@@ -207,7 +218,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
   useEffect(() => {
     if (phase !== 'playing' || timeLeft === null || state.phase === 'game-over') return;
     if (timeLeft <= 0) {
-      finishRun(stateRef.current, 'victory', "Time's Up!");
+      finishRun(stateRef.current, 'victory', "Time's Up!", 'timeout');
       return;
     }
     const id = window.setInterval(() => {
@@ -261,27 +272,16 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
     playStartSound();
   };
 
-  // Resign clears the run score completely without updating high score records!
+  // Resign clears run score without updating best score, and shows the End Screen!
   const handleResignRun = () => {
-    if (enemyTimerRef.current) {
-      window.clearTimeout(enemyTimerRef.current);
-      enemyTimerRef.current = null;
-    }
-    runEndedRef.current = true;
+    const snap: BrawlState = { ...stateRef.current, score: 0, phase: 'game-over' };
     setDragState(null);
     setSelectedSquare(null);
     setFloatPop(null);
     setWaveToast(null);
     setTimeLeft(null);
-    setState((curr) => ({
-      ...createBrawlState(curr.champion, curr.difficulty, curr.format, curr.botLevel),
-      score: 0,
-      captures: 0,
-      combo: 0,
-      wave: 1,
-    }));
-    setPhase('setup');
-    setSetupStep('settings');
+    setState(snap);
+    finishRun(snap, 'defeat', 'You resigned', 'resign', true);
   };
 
   const getSquareFromPoint = (clientX: number, clientY: number): Square | null => {
@@ -338,31 +338,30 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
         playMoveSound();
       }
 
-      // Trigger enemy tactical response beat
+      // Trigger enemy tactical response beat (side effects run strictly outside setState!)
       if (enemyTimerRef.current) window.clearTimeout(enemyTimerRef.current);
       enemyTimerRef.current = window.setTimeout(() => {
         if (runEndedRef.current) return;
-        setState((curr) => {
-          if (curr.phase !== 'enemy') return curr;
-          const after = applyEnemyBrawlTurn(curr);
-          if (after.lastEvent?.type === 'hit') {
-            playCaptureSound();
-            setBoardShake(true);
-            window.setTimeout(() => setBoardShake(false), 320);
-            if (after.lastEvent.atSquare && after.lastEvent.pointsDelta) {
-              triggerPop(after.lastEvent.atSquare, `${after.lastEvent.pointsDelta}`, 'loss');
-            }
-          } else if (after.lastEvent?.type === 'game-over') {
-            const label =
-              after.difficulty === 'chad'
-                ? 'Chad Brawl KO'
-                : 'Out of Hearts';
-            finishRun(after, 'defeat', label);
-          } else if (after.lastEnemyTo) {
-            playMoveSound();
+        const curr = stateRef.current;
+        if (curr.phase !== 'enemy') return;
+        const after = applyEnemyBrawlTurn(curr);
+        setState(after);
+        if (after.lastEvent?.type === 'hit') {
+          playCaptureSound();
+          setBoardShake(true);
+          window.setTimeout(() => setBoardShake(false), 320);
+          if (after.lastEvent.atSquare && after.lastEvent.pointsDelta) {
+            triggerPop(after.lastEvent.atSquare, `${after.lastEvent.pointsDelta}`, 'loss');
           }
-          return after;
-        });
+        } else if (after.lastEvent?.type === 'game-over') {
+          const label =
+            after.difficulty === 'chad'
+              ? 'Chad Brawl KO'
+              : 'Out of Hearts';
+          finishRun(after, 'defeat', label, 'checkmate');
+        } else if (after.lastEnemyTo) {
+          playMoveSound();
+        }
       }, 260);
 
       return true;
@@ -723,7 +722,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
                       className={`brawl-champ-btn${selectedChampion === c.type ? ' champ-active' : ''}`}
                       onClick={() => setSelectedChampion(c.type)}
                     >
-                      <ChessPiece type={c.type} color="w" className="brawl-champ-svg" />
+                      <PieceIcon type={c.type} color="w" pieceSet={pieceSetId} className="brawl-champ-svg" />
                       <span className="brawl-champ-name">{c.name}</span>
                       {c.pointMult > 1 && (
                         <span className="brawl-mult-pip">{c.pointMult}×</span>
@@ -799,7 +798,7 @@ export const BrawlView: React.FC<BrawlViewProps> = ({
 
               <div className="brawl-info-strip">
                 <div className="brawl-champ-mini">
-                  <ChessPiece type={state.champion} color="w" className="brawl-mini-svg" />
+                  <PieceIcon type={state.champion} color="w" pieceSet={pieceSetId} className="brawl-mini-svg" />
                   <div className="brawl-mini-copy">
                     <span className="brawl-mini-name">{champMeta.name}</span>
                     <span className="brawl-mini-sub">

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Color } from 'chess.js';
-import { ChessPiece } from './ChessPiece';
+import { PieceIcon } from './PieceIcon';
 
 interface FallenPileProps {
   owner: Color;
@@ -39,7 +39,7 @@ export const FallenPile: React.FC<FallenPileProps> = ({
       aria-label={`${isWhiteOwner ? 'White' : 'Black'} score ×${score}`}
     >
       <div className="pile-owner-emblem" aria-hidden="true">
-        <ChessPiece type="k" color={owner} className="pile-emblem-svg" />
+        <PieceIcon type="k" color={owner} useClassicStudio className="pile-emblem-svg" />
       </div>
 
       <div className={`tray-score-header${advantage > 0 ? ' header-leading' : ''}`}>

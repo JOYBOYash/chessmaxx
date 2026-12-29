@@ -9,7 +9,7 @@ const PLAYER_NAME_KEY = 'chess-maxx-pvp-player-name';
 const AUTO_FLIP_KEY = 'chess-maxx-pvp-auto-flip';
 
 export const TIME_CONTROLS: TimeControlPreset[] = [
-  { id: 'untimed', label: 'Untimed', subLabel: 'Relaxed', baseMs: 0, incrementMs: 0 },
+  { id: 'untimed', label: '∞', subLabel: '', baseMs: 0, incrementMs: 0 },
   { id: '3+0', label: '3 min', subLabel: 'Blitz', baseMs: 3 * 60_000, incrementMs: 0 },
   { id: '3+2', label: '3+2', subLabel: '+2s', baseMs: 3 * 60_000, incrementMs: 2_000 },
   { id: '5+0', label: '5 min', subLabel: 'Standard', baseMs: 5 * 60_000, incrementMs: 0 },

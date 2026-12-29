@@ -252,22 +252,24 @@ export const EndScreen: React.FC<EndScreenProps> = ({
 
       {isVictory && (
         <>
-          <div className="end-victory-rays" aria-hidden="true" />
+          <div className="end-victory-dots" aria-hidden="true" />
+          <div className="end-victory-rings" aria-hidden="true">
+            <span className="end-v-ring end-v-ring-inner" />
+            <span className="end-v-ring end-v-ring-outer" />
+          </div>
           <div className="end-victory-glow" aria-hidden="true" />
           <div className="end-particles-layer" aria-hidden="true">
             {victorySparks.map((s) => (
               <span
                 key={s.id}
-                className={`end-spark${s.isCircle ? ' end-spark-circle' : ''}`}
+                className="end-gold-mote"
                 style={{
                   left: s.left,
                   width: s.size,
                   height: s.size,
-                  backgroundColor: s.color,
                   animationDelay: s.delay,
                   animationDuration: s.dur,
                   ['--drift' as string]: s.drift,
-                  ['--rot' as string]: s.rot,
                 }}
               />
             ))}
@@ -297,6 +299,14 @@ export const EndScreen: React.FC<EndScreenProps> = ({
             <h2 className="defeat-word-row" aria-label={titleText}>
               {titleText}
             </h2>
+          ) : isVictory ? (
+            <div className="end-victory-crest">
+              <div className="end-victory-crown-badge" aria-hidden="true">
+                <CrownIcon className="end-victory-crown-svg" />
+              </div>
+              <h2 className="end-title end-title-victory">{titleText}</h2>
+              <span className="end-victory-flare" aria-hidden="true" />
+            </div>
           ) : (
             <h2 className={`end-title end-title-${phase}`}>{titleText}</h2>
           )}

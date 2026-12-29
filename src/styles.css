@@ -926,7 +926,7 @@ body {
   height: 62px;
   border-radius: 18px;
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   font-family: var(--font-main);
   font-size: 23px;
   font-weight: 900;
@@ -962,7 +962,7 @@ body {
   height: 54px;
   border-radius: 16px;
   background: var(--duo-blue);
-  color: #ffffff;
+  color: var(--on-blue);
   font-family: var(--font-main);
   font-size: 19px;
   font-weight: 900;
@@ -1090,13 +1090,13 @@ body {
 }
 
 .brawl-champ-btn.champ-active {
-  background: var(--accent-warm-bg);
-  box-shadow: 0 4px 0 var(--accent-warm-lip), 0 8px 18px rgba(245, 146, 0, 0.24);
+  background: color-mix(in srgb, var(--duo-gold) 22%, var(--surface-soft));
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .brawl-champ-btn.champ-active:hover {
-  background: var(--accent-warm-bg);
-  filter: brightness(1.05);
+  background: color-mix(in srgb, var(--duo-gold) 28%, var(--surface-soft));
+  filter: none;
 }
 
 .brawl-champ-svg {
@@ -1158,14 +1158,14 @@ body {
 
 .brawl-diff-btn.diff-normal.diff-active {
   background: var(--duo-green);
-  color: #ffffff;
-  box-shadow: 0 4px 0 var(--duo-green-lip);
+  color: var(--on-green);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.26);
 }
 
 .brawl-diff-btn.diff-chad.diff-active {
-  background: #240307;
-  color: #ff4757;
-  box-shadow: 0 4px 0 #70040f, 0 8px 18px rgba(230, 25, 46, 0.3);
+  background: #2b070e;
+  color: #ff6b7a;
+  box-shadow: 0 8px 20px rgba(230, 25, 46, 0.34);
 }
 
 .diff-title {
@@ -1312,7 +1312,7 @@ body {
 
 .pill-normal {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
 }
 
 .pill-chad {
@@ -1621,29 +1621,30 @@ body {
 
 .status-check {
   background: var(--duo-red);
-  color: #ffffff;
+  color: var(--on-red);
   box-shadow: 0 4px 0 var(--duo-red-lip), 0 10px 20px rgba(212, 44, 44, 0.24);
 }
 
 .status-check .status-subline {
-  color: #ffe3e3;
+  color: rgba(255, 255, 255, 0.85);
   font-weight: 800;
 }
 
 .status-win {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 4px 0 var(--duo-green-lip), 0 10px 20px rgba(70, 163, 2, 0.24);
 }
 
 .status-win .status-subline {
-  color: #e9ffd1;
+  color: var(--on-green);
+  opacity: 0.82;
   font-weight: 800;
 }
 
 .status-draw {
   background: var(--duo-gold);
-  color: #3a2b00;
+  color: var(--on-gold);
   box-shadow: 0 4px 0 var(--duo-gold-lip), 0 10px 20px rgba(212, 162, 0, 0.22);
 }
 
@@ -1766,11 +1767,11 @@ body {
 }
 
 .moves-card::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 
 .moves-card::-webkit-scrollbar-thumb {
-  background: #d5ded0;
+  background: color-mix(in srgb, var(--ink-soft) 24%, transparent);
   border-radius: 999px;
 }
 
@@ -2055,7 +2056,7 @@ body {
 
 .btn-resign-solid {
   background: var(--duo-red);
-  color: #ffffff;
+  color: var(--on-red);
   box-shadow: 0 4px 0 var(--duo-red-lip), 0 6px 14px rgba(212, 44, 44, 0.24);
 }
 
@@ -2815,7 +2816,7 @@ body {
 
 .btn-play-solid {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 4px 0 var(--duo-green-lip);
 }
 
@@ -2830,7 +2831,7 @@ body {
 
 .btn-danger-solid {
   background: var(--duo-red);
-  color: #ffffff;
+  color: var(--on-red);
   box-shadow: 0 4px 0 var(--duo-red-lip);
 }
 
@@ -3049,7 +3050,7 @@ body {
 
 .play-mode-option.option-solo {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 5px 0 var(--duo-green-lip), 0 10px 20px rgba(70, 163, 2, 0.22);
 }
 
@@ -3065,7 +3066,7 @@ body {
 
 .play-mode-option.option-vs {
   background: var(--duo-blue);
-  color: #ffffff;
+  color: var(--on-blue);
   box-shadow: 0 5px 0 var(--duo-blue-lip), 0 10px 20px rgba(37, 150, 232, 0.22);
   cursor: var(--cursor-pointer);
   opacity: 1;
@@ -3244,8 +3245,8 @@ body {
 }
 
 .skinlab-option-card.option-selected {
-  background: var(--surface-muted);
-  box-shadow: 0 4px 0 var(--duo-green), 0 8px 18px rgba(0, 0, 0, 0.12);
+  background: color-mix(in srgb, var(--duo-green) 14%, var(--surface-soft));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2), 0 8px 18px rgba(0, 0, 0, 0.14);
 }
 
 .skinlab-option-card-set {
@@ -3279,7 +3280,7 @@ body {
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 2px 0 var(--duo-green-lip);
 }
 
@@ -3330,11 +3331,11 @@ body {
 }
 
 .settings-effects-body::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 
 .settings-effects-body::-webkit-scrollbar-thumb {
-  background: #d5ded0;
+  background: color-mix(in srgb, var(--ink-soft) 24%, transparent);
   border-radius: 999px;
 }
 
@@ -3380,8 +3381,8 @@ body {
 
 .fx-select-chip.fx-chip-active {
   background: var(--duo-blue);
-  color: #ffffff;
-  box-shadow: 0 3px 0 var(--duo-blue-lip);
+  color: var(--on-blue);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.24);
 }
 
 .fx-controls-stack {
@@ -3504,7 +3505,7 @@ body {
   padding: 0 16px;
   border-radius: 11px;
   background: var(--duo-red);
-  color: #ffffff;
+  color: var(--on-red);
   font-family: var(--font-main);
   font-size: 13.5px;
   font-weight: 900;
@@ -3573,6 +3574,7 @@ body {
 }
 
 .duo-switch.switch-on .switch-knob {
+  background: var(--on-green);
   transform: translateX(24px);
 }
 
@@ -3589,11 +3591,11 @@ body {
 }
 
 .logs-body::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 
 .logs-body::-webkit-scrollbar-thumb {
-  background: #d5ded0;
+  background: color-mix(in srgb, var(--ink-soft) 24%, transparent);
   border-radius: 999px;
 }
 
@@ -3646,7 +3648,7 @@ body {
 
 .log-badge-white {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 2px 0 var(--duo-green-lip);
 }
 
@@ -3658,7 +3660,7 @@ body {
 
 .log-badge-draw {
   background: var(--duo-gold);
-  color: #3a2b00;
+  color: var(--on-gold);
   box-shadow: 0 2px 0 var(--duo-gold-lip);
 }
 
@@ -3690,7 +3692,7 @@ body {
 
 .log-score-chip.chip-win {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 2px 0 var(--duo-green-lip);
 }
 
@@ -4296,17 +4298,19 @@ body {
 
 .end-streak-pill.streak-loss {
   background: var(--duo-red);
+  color: var(--on-red);
   box-shadow: 0 4px 0 var(--duo-red-lip), 0 12px 24px rgba(230, 25, 46, 0.35);
 }
 
 .end-streak-pill.streak-win {
   background: var(--duo-green);
+  color: var(--on-green);
   box-shadow: 0 4px 0 var(--duo-green-lip), 0 12px 24px rgba(88, 204, 2, 0.32);
 }
 
 .end-streak-pill.streak-draw {
   background: var(--duo-gold);
-  color: #3a2b00;
+  color: var(--on-gold);
   box-shadow: 0 4px 0 var(--duo-gold-lip), 0 12px 24px rgba(245, 180, 0, 0.28);
 }
 
@@ -4412,19 +4416,19 @@ body {
 
 .end-continue-victory {
   background: var(--duo-green);
-  color: #ffffff;
-  box-shadow: 0 6px 0 var(--duo-green-lip), 0 14px 28px rgba(70, 163, 2, 0.34);
+  color: var(--on-green);
+  box-shadow: 0 6px 0 var(--duo-green-lip), 0 14px 28px rgba(0, 0, 0, 0.32);
 }
 
 .end-continue-defeat {
   background: var(--duo-red);
-  color: #ffffff;
+  color: var(--on-red);
   box-shadow: 0 6px 0 var(--duo-red-lip), 0 14px 28px rgba(212, 44, 44, 0.42);
 }
 
 .end-continue-draw {
   background: var(--duo-gold);
-  color: #3a2b00;
+  color: var(--on-gold);
   box-shadow: 0 6px 0 var(--duo-gold-lip), 0 14px 28px rgba(212, 162, 0, 0.34);
 }
 
@@ -5231,8 +5235,8 @@ body {
 
 .brawl-format-btn.format-active {
   background: var(--duo-blue);
-  color: #ffffff;
-  box-shadow: 0 4px 0 var(--duo-blue-lip);
+  color: var(--on-blue);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.24);
 }
 
 .brawl-format-btn.format-active:hover {
@@ -5281,7 +5285,7 @@ body {
 .brawl-bot-btn.bot-active {
   background: #f59200;
   color: #ffffff;
-  box-shadow: 0 3px 0 #b86a00;
+  box-shadow: 0 6px 16px rgba(245, 146, 0, 0.32);
 }
 
 .brawl-bot-btn.bot-active:hover {
@@ -5552,13 +5556,13 @@ body {
 
 .arena-ctrl-btn.ctrl-green {
   background: var(--duo-green);
-  color: #ffffff;
+  color: var(--on-green);
   box-shadow: 0 3px 0 var(--duo-green-lip);
 }
 
 .arena-ctrl-btn.ctrl-red {
   background: var(--duo-red);
-  color: #ffffff;
+  color: var(--on-red);
   box-shadow: 0 3px 0 var(--duo-red-lip);
 }
 

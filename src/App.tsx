@@ -1235,12 +1235,12 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onExitToMenu={returnToMenu}
           onPlayingChange={setBrawlPlaying}
-          onRunEnd={({ outcome, subtitle, score, captures, wave, bestScore, isNewBest }) => {
+          onRunEnd={({ outcome, reason, subtitle, score, captures, wave, bestScore, isNewBest }) => {
             // Brawl mode NEVER affects the main Win/Loss streak counter!
             setEndClosing(false);
             setActiveEnd({
               phase: outcome,
-              reason: outcome === 'victory' ? 'checkmate' : 'checkmate',
+              reason,
               movesCount: captures,
               subtitle,
               brawlSummary: { score, captures, wave, bestScore, isNewBest },
@@ -1558,6 +1558,7 @@ export default function App() {
             flipped={false}
             cameraAngle="iso"
             allowZoom={false}
+            autoRotate
             selectedSquare={null}
             legalTargets={[]}
             lastFrom={null}

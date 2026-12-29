@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { sanitizeHandle } from '../auth/profileService';
 import { sanitizePlayerName } from '../pvp/pvpUtils';
+import { DEFAULT_AVATARS } from '../config/avatars';
 import type { StreakStats } from '../utils/streaks';
 import { CrownIcon, SkullIcon, TrophyIcon } from './StatIcons';
 
@@ -120,7 +121,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </svg>
             </div>
             <p className="profile-signin-copy">
-              Sign in with Google. Save your name, photo, and streak.
+              Create your chess profile, use pfps, save your streaks, and more.
             </p>
             <button
               type="button"
@@ -178,6 +179,36 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <TrophyIcon className="profile-mini-svg" />
                   {streaks.bestWinStreak}
                 </span>
+              </div>
+            </div>
+
+            <div className="pvp-field">
+              <div className="pvp-label-row">
+                <span className="pvp-label">Pick a photo</span>
+                <span className="pvp-name-hint">10 icons or upload</span>
+              </div>
+              <div className="profile-default-grid" role="radiogroup" aria-label="Default profile pictures">
+                {DEFAULT_AVATARS.map((av) => {
+                  const selected = avatarUrl === av.url;
+                  return (
+                    <button
+                      key={av.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={av.label}
+                      title={av.label}
+                      className={`profile-default-btn${selected ? ' is-selected' : ''}`}
+                      onClick={() => {
+                        setAvatarUrl(av.url);
+                        setError(null);
+                        setSavedMsg(null);
+                      }}
+                    >
+                      <img src={av.url} alt="" className="profile-default-img" draggable={false} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

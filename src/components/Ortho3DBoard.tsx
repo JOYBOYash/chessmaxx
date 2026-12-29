@@ -26,6 +26,7 @@ interface Ortho3DBoardProps {
   anim?: OrthoMoveAnim;
   interactive?: boolean;
   allowZoom?: boolean;
+  autoRotate?: boolean;
   className?: string;
   canDragPiece?: (sq: Square) => boolean;
   onSquareClick: (sq: Square) => void;
@@ -53,6 +54,7 @@ export const Ortho3DBoard: React.FC<Ortho3DBoardProps> = ({
   hintMoves = [],
   anim,
   allowZoom = true,
+  autoRotate = false,
   className,
   canDragPiece,
   onSquareClick,
@@ -99,6 +101,10 @@ export const Ortho3DBoard: React.FC<Ortho3DBoardProps> = ({
   useEffect(() => {
     engineRef.current?.setAllowZoom(allowZoom);
   }, [allowZoom]);
+
+  useEffect(() => {
+    engineRef.current?.setAutoRotate(autoRotate);
+  }, [autoRotate]);
 
   useEffect(() => {
     engineRef.current?.setCameraAngle(cameraAngle);

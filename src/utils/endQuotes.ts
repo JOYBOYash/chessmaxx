@@ -22,83 +22,81 @@ function pick(list: string[], seed: number): string {
 }
 
 const DEFEAT_RESIGN_QUICK = [
-  'It was over before it began.',
-  'Over in an instant.',
-  'A swift surrender.',
-  'Left the board early.',
+  'Folded before the storm.',
+  'Gone in six moves.',
+  'Short game, hard lesson.',
 ];
 
 const DEFEAT_RESIGN_CRUSHED = [
-  'You got destroyed and walked away.',
-  'Brutal exit. No mercy left.',
-  'The board had seen enough.',
+  'The board had no mercy left.',
+  'Heavy damage. Smart exit.',
+  'Down bad, reset strong.',
 ];
 
 const DEFEAT_RESIGN_DEFAULT = [
-  'Sometimes retreating saves your pride.',
-  'Live to fight another board.',
-  'A quiet bow to defeat.',
-  'Shake it off and go again.',
+  'Reset your mind. Run it back.',
+  'Every sharp player eats a loss.',
+  'Save the energy for round two.',
+  'Quiet exit. Loud comeback next.',
 ];
 
 const DEFEAT_STREAK_QUOTES = [
-  'The losing streak grows darker.',
-  'Can you break the curse?',
-  'Rock bottom has a basement.',
-  'Still hungry for a comeback?',
+  'One sharp game snaps the skid.',
+  'Pressure makes diamonds. Queue up.',
+  'Cold run ends on the next move.',
 ];
 
 const DEFEAT_CHECKMATE_QUICK = [
-  'It was over in an instant.',
-  'Blink and you fell.',
-  'A ruthless blitz.',
+  'Caught slipping early.',
+  'Blink and the king drops.',
+  'Fastest lesson on the board.',
 ];
 
 const DEFEAT_CHECKMATE_CRUSHED = [
-  'You got destroyed.',
-  'Absolute devastation.',
-  'Nothing left standing.',
+  'Total board collapse.',
+  'Zero escape squares left.',
+  'Picked apart piece by piece.',
 ];
 
 const DEFEAT_CHECKMATE_DEFAULT = [
-  'Outplayed to the final square.',
-  'The king has fallen.',
-  'Silence on the battlefield.',
+  'Boxed in on the final rank.',
+  'Good fight. Sharper next time.',
+  'They found the killer line.',
+  'The king ran out of road.',
 ];
 
 const VICTORY_QUICK = [
-  'Over in an instant.',
-  'Merciless speed.',
-  'Not even a warm-up.',
+  'Surgical speed.',
+  'Barely broke a sweat.',
+  'Speedrun checkmate.',
 ];
 
 const VICTORY_DOMINATION = [
-  'Total domination.',
-  'You left nothing behind.',
-  'Absolute destruction.',
+  'Left zero room to breathe.',
+  'Pure board control.',
+  'Every line went your way.',
 ];
 
 const VICTORY_STREAK = [
-  'Are you the conqueror?',
-  'A new champion is rising.',
-  'Unstoppable momentum.',
-  'The crown feels right at home.',
+  'Run stays red hot.',
+  'Nobody stops this form.',
+  'Built for the spotlight.',
 ];
 
 const VICTORY_DEFAULT = [
-  'Are you the conqueror?',
-  'A new champion is rising.',
-  'Checkmate. Pure cinema.',
-  'The board bows to you.',
-  'Victory belongs to the bold.',
+  'Clean finish. Own the board.',
+  'Cold blood. Sharp endgame.',
+  'All squares answer to you.',
+  'One crown. Earned clean.',
+  'Flawless read to the wire.',
 ];
 
 const DRAW_QUOTES = [
-  'Neither side blinked.',
-  'A war with no winner.',
-  'Perfectly balanced.',
-  'Two minds, no kings fallen.',
-  'Respect the stalemate.',
+  'Dead even to the wire.',
+  'Two sharp minds. No cracks.',
+  'Honors split on sixty-four.',
+  'Stalemate. Zero regrets.',
+  'Balanced like clockwork.',
 ];
 
 export function selectEndQuote(ctx: EndQuoteContext): EndQuoteResult {
@@ -109,7 +107,7 @@ export function selectEndQuote(ctx: EndQuoteContext): EndQuoteResult {
 
   if (phase === 'defeat') {
     if (reason === 'timeout') {
-      return { kicker: 'Time out', quote: 'The clock had no mercy.' };
+      return { kicker: 'Time out', quote: 'Flagged at the finish line.' };
     }
     if (reason === 'resign') {
       if (movesCount > 0 && movesCount <= 6) {
@@ -138,10 +136,10 @@ export function selectEndQuote(ctx: EndQuoteContext): EndQuoteResult {
 
   if (phase === 'victory') {
     if (reason === 'timeout') {
-      return { kicker: 'Time out', quote: 'Their clock hit zero first.' };
+      return { kicker: 'Time out', quote: 'Their clock broke first.' };
     }
     if (reason === 'resign') {
-      return { kicker: 'Opponent resigned', quote: pick(VICTORY_DEFAULT, seed) };
+      return { kicker: 'Other player resigned', quote: pick(VICTORY_DEFAULT, seed) };
     }
     if (reason === 'preview') {
       return { kicker: 'Checkmate', quote: pick(VICTORY_DEFAULT, seed) };
