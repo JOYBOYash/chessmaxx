@@ -2388,3 +2388,13 @@ body:has(.pvp-back-floating) .build-version-tag {
     font-size: 48px;
   }
 }
+
+/* Avoid expensive backdrop-filter GPU readbacks over WebGL on mobile devices */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .pvp-cycle-pill,
+  .menu-profile-pill,
+  .vsf-player {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

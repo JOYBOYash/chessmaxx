@@ -1837,3 +1837,17 @@ body:has(.stage-solo-fullscreen) .build-version-tag {
     display: none;
   }
 }
+
+/* Drop live backdrop-filter blur over WebGL on mobile / low-power touch devices */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .solo-trays-group .pile-tray,
+  .solo-moves-btn,
+  .solo-hud-right .icon-btn,
+  .solo-moves-popover,
+  .solo-dock-pill,
+  .pvp-room-mini-tag,
+  .pvp-draw-banner {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

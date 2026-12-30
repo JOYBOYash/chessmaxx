@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Color, PieceSymbol, Square } from 'chess.js';
 import type { PieceSetId, ThemeId } from '../config/skins';
 import type { HintMoveOption } from '../utils/moveEvaluator';
@@ -7,6 +6,7 @@ import { createUniversalSetMaterials, buildOrthoPiece3D, type SetMaterials } fro
 import { ORTHO_THEME_PALETTES, type OrthoThemeColors } from './orthoThemes';
 import { buildThemeProps, type ThemePropsHandle, type WindRibbonEntry } from './themeProps';
 import { createThemeAtmosphere, type AtmosphereHandle } from './themeAtmosphere';
+import { getDeviceProfile, type DeviceProfile } from './deviceTier';
 import {
   createCarvedSlabTopTexture,
   createCliffWallTexture,
@@ -89,12 +89,23 @@ export class OrthoBoardEngine {
   private scene: THREE.Scene;
   private camera: THREE.OrthographicCamera;
   private renderer: THREE.WebGLRenderer;
-  private pmrem: THREE.PMREMGenerator;
-  private envRT: THREE.WebGLRenderTarget;
+  private profile: DeviceProfile;
   private rafId = 0;
   private lastTime = 0;
+  private lastRenderMs = 0;
+  private lastShadowYaw = -999;
   private clockTime = 0;
+  private contextLost = false;
   private disposed = false;
+
+  // Shared reusable indicator & FX geometries/materials to eliminate per-click GC stutter
+  private sqPlateGeom = new THREE.PlaneGeometry(0.93, 0.93);
+  private frameEdgesGeom = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.95, 0.03, 0.95));
+  private ringGeom = new THREE.RingGeometry(0.4, 0.495, 28);
+  private dotOuterGeom = new THREE.OctahedronGeometry(0.165, 0);
+  private dotInnerGeom = new THREE.OctahedronGeometry(0.11, 0);
+  private sparkGeom = new THREE.OctahedronGeometry(0.095, 0);
+  private whiteFrameMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88 });
 
   private pieceSetId: PieceSetId;
   private palette: OrthoThemeColors;
@@ -215,26 +226,22 @@ export class OrthoBoardEngine {
       58,
     );
 
+    this.profile = getDeviceProfile();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: this.profile.antialias,
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: this.profile.powerPref,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.profile.maxDpr));
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.profile.shadowSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    // Update shadows strictly on scene/lighting change rather than re-rendering every idle frame!
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.98;
     container.appendChild(this.renderer.domElement);
-
-    this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = this.envRT.texture;
-    // Pure flat stylized shading (zero IBL sheen or plastic specular glare!)
-    if ('environmentIntensity' in this.scene) {
-      (this.scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 0;
-    }
 
     this.toonGrad = createToonGradientMap();
     this.setMats = createUniversalSetMaterials(pieceSetId, this.toonGrad);
@@ -264,7 +271,7 @@ export class OrthoBoardEngine {
     this.keyLight = new THREE.DirectionalLight(this.palette.keyColor, 1.15);
     this.keyLight.position.set(10, 18, 11);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(this.profile.shadowSize, this.profile.shadowSize);
     this.keyLight.shadow.camera.near = 2;
     this.keyLight.shadow.camera.far = 44;
     const d = 8.4;
@@ -559,6 +566,7 @@ export class OrthoBoardEngine {
     }
 
     this.refreshIndicators();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   public setPieceSet(setId: PieceSetId) {
@@ -567,6 +575,7 @@ export class OrthoBoardEngine {
     this.setMats.dispose();
     this.setMats = createUniversalSetMaterials(setId, this.toonGrad);
     this.rebuildPieces(this.currentPieces);
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private syncTargetCamera() {
@@ -692,6 +701,7 @@ export class OrthoBoardEngine {
       }
     }
     this.collectBobTargets();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   public setHighlights(opts: {
@@ -786,14 +796,16 @@ export class OrthoBoardEngine {
       this.pieceMeshes.set(p.square, m);
     }
     this.collectBobTargets();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private refreshIndicators() {
     while (this.indicatorGroup.children.length > 0) {
       const obj = this.indicatorGroup.children[0] as THREE.Mesh;
       this.indicatorGroup.remove(obj);
-      obj.geometry?.dispose();
-      (obj.material as THREE.Material)?.dispose();
+      if (obj.material !== this.whiteFrameMat) {
+        (obj.material as THREE.Material)?.dispose();
+      }
     }
 
     const addSqPlate = (sq: Square, color: string, opacity: number, y: number, border = false) => {
@@ -804,16 +816,13 @@ export class OrthoBoardEngine {
         opacity,
         depthWrite: false,
       });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.93, 0.93), mat);
+      const mesh = new THREE.Mesh(this.sqPlateGeom, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(pos.x, y, pos.z);
       this.indicatorGroup.add(mesh);
 
       if (border) {
-        const frame = new THREE.LineSegments(
-          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.95, 0.03, 0.95)),
-          new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88 }),
-        );
+        const frame = new THREE.LineSegments(this.frameEdgesGeom, this.whiteFrameMat);
         frame.position.set(pos.x, y + 0.015, pos.z);
         this.indicatorGroup.add(frame);
       }
@@ -834,13 +843,13 @@ export class OrthoBoardEngine {
             opacity: 0.96,
             depthWrite: false,
           });
-          const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.495, 32), mat);
+          const ring = new THREE.Mesh(this.ringGeom, mat);
           ring.rotation.x = -Math.PI / 2;
           ring.position.set(pos.x, 0.108, pos.z);
           this.indicatorGroup.add(ring);
         } else {
           const outer = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.165, 0),
+            this.dotOuterGeom,
             new THREE.MeshBasicMaterial({
               color: this.palette.inkHex,
               transparent: true,
@@ -853,7 +862,7 @@ export class OrthoBoardEngine {
           this.indicatorGroup.add(outer);
 
           const inner = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.11, 0),
+            this.dotInnerGeom,
             new THREE.MeshBasicMaterial({
               color: '#ffffff',
               transparent: true,
@@ -871,15 +880,16 @@ export class OrthoBoardEngine {
 
   private spawnSparks(atSq: Square, count: number) {
     const pos = sqToWorld(atSq);
-    for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.24;
+    const actualCount = this.profile.tier === 'low' ? Math.max(8, Math.round(count * 0.6)) : count;
+    for (let i = 0; i < actualCount; i++) {
+      const ang = (i / actualCount) * Math.PI * 2 + Math.random() * 0.24;
       const spd = 1.8 + Math.random() * 2.5;
       const mat = new THREE.MeshBasicMaterial({
         color: this.palette.sparkColors[i % 2],
         transparent: true,
         opacity: 1,
       });
-      const chip = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), mat);
+      const chip = new THREE.Mesh(this.sparkGeom, mat);
       chip.position.set(pos.x, 0.72, pos.z);
       this.fxGroup.add(chip);
       this.sparks.push({
@@ -923,9 +933,16 @@ export class OrthoBoardEngine {
   }
 
   private loop = (now: number) => {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost || document.hidden) return;
     this.rafId = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+
+    // Cap low-end mobile devices cleanly at 30fps to prevent stutter and overheating
+    if (this.profile.targetFps < 60 && now - this.lastRenderMs < 1000 / this.profile.targetFps - 2) {
+      return;
+    }
+    this.lastRenderMs = now;
+
+    const dt = Math.min(0.066, (now - this.lastTime) / 1000);
     this.lastTime = now;
     this.clockTime += dt;
 
@@ -1019,7 +1036,6 @@ export class OrthoBoardEngine {
       const t = sp.elapsed / sp.life;
       if (t >= 1) {
         this.fxGroup.remove(sp.mesh);
-        sp.mesh.geometry.dispose();
         (sp.mesh.material as THREE.Material).dispose();
         this.sparks.splice(i, 1);
         continue;
@@ -1037,6 +1053,17 @@ export class OrthoBoardEngine {
       const ease = 1 - Math.pow(1 - this.toppleProg, 2.4);
       this.toppledKing.rotation.z = ease * 1.38;
       this.toppledKing.position.y = ease * 0.16;
+    }
+
+    // Update shadows only while pieces move, drag, topple, or camera angle shifts meaningfully
+    if (
+      this.activeHops.length > 0 ||
+      this.dragActive ||
+      (this.toppledKing && this.toppleProg < 1) ||
+      Math.abs(this.camYaw - this.lastShadowYaw) > 0.04
+    ) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.lastShadowYaw = this.camYaw;
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -1219,11 +1246,41 @@ export class OrthoBoardEngine {
     }
   };
 
+  private onVisibilityChange = () => {
+    if (this.disposed) return;
+    if (document.hidden) {
+      cancelAnimationFrame(this.rafId);
+    } else if (!this.contextLost) {
+      this.lastTime = performance.now();
+      this.lastRenderMs = 0;
+      this.rafId = requestAnimationFrame(this.loop);
+    }
+  };
+
+  private onContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+    cancelAnimationFrame(this.rafId);
+  };
+
+  private onContextRestored = () => {
+    this.contextLost = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.lastTime = performance.now();
+    this.lastRenderMs = 0;
+    if (!this.disposed && !document.hidden) {
+      this.rafId = requestAnimationFrame(this.loop);
+    }
+  };
+
   private onResize = () => {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.cachedW = w;
     this.cachedH = h;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.profile.maxDpr);
+    this.renderer.setPixelRatio(dpr);
+    this.atmosphere?.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
     this.updateCamera();
   };
@@ -1232,11 +1289,14 @@ export class OrthoBoardEngine {
     const dom = this.renderer.domElement;
     dom.addEventListener('wheel', this.onWheel, { passive: false });
     dom.addEventListener('pointerdown', this.onPointerDown);
+    dom.addEventListener('webglcontextlost', this.onContextLost, false);
+    dom.addEventListener('webglcontextrestored', this.onContextRestored, false);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
     dom.addEventListener('pointerleave', this.onPointerLeave);
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.onResize());
       this.resizeObserver.observe(this.container);
@@ -1249,11 +1309,14 @@ export class OrthoBoardEngine {
     const dom = this.renderer.domElement;
     dom.removeEventListener('wheel', this.onWheel);
     dom.removeEventListener('pointerdown', this.onPointerDown);
+    dom.removeEventListener('webglcontextlost', this.onContextLost);
+    dom.removeEventListener('webglcontextrestored', this.onContextRestored);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
     dom.removeEventListener('pointerleave', this.onPointerLeave);
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.resizeObserver?.disconnect();
     for (const t of this.themeTexs) t.dispose();
     if (this.themeProps) {
@@ -1267,10 +1330,15 @@ export class OrthoBoardEngine {
       this.atmosphere.dispose();
       this.atmosphere = null;
     }
+    this.sqPlateGeom.dispose();
+    this.frameEdgesGeom.dispose();
+    this.ringGeom.dispose();
+    this.dotOuterGeom.dispose();
+    this.dotInnerGeom.dispose();
+    this.sparkGeom.dispose();
+    this.whiteFrameMat.dispose();
     this.setMats.dispose();
     this.toonGrad.dispose();
-    this.envRT.dispose();
-    this.pmrem.dispose();
     this.renderer.dispose();
     if (dom.parentNode === this.container) {
       this.container.removeChild(dom);

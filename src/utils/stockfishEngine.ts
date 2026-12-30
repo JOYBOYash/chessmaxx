@@ -1,4 +1,5 @@
 import { type Color, type Move } from 'chess.js';
+import { getDeviceProfile } from '../three/deviceTier';
 import {
   GRADE_META,
   type HintMoveOption,
@@ -61,8 +62,9 @@ export const GOOD_MAX_CP_LOSS = 95;
 export const DEFAULT_MAX_CP_LOSS = 140;
 export const MISS_MAX_CP_LOSS = 260;
 
-const ANALYSIS_DEPTH = 11;
-const MULTI_PV_COUNT = 5;
+const DEVICE_PROFILE = getDeviceProfile();
+const ANALYSIS_DEPTH = DEVICE_PROFILE.stockfishDepth;
+const MULTI_PV_COUNT = DEVICE_PROFILE.stockfishMultiPv;
 
 export function classifyCpLoss(
   cpLoss: number,
