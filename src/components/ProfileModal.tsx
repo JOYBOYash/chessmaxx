@@ -5,6 +5,7 @@ import { sanitizePlayerName } from '../pvp/pvpUtils';
 import { DEFAULT_AVATARS } from '../config/avatars';
 import type { StreakStats } from '../utils/streaks';
 import { CrownIcon, SkullIcon, TrophyIcon } from './StatIcons';
+import { ActionButton } from './ActionButton';
 
 interface ProfileModalProps {
   open: boolean;
@@ -253,16 +254,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             {savedMsg && <p className="profile-saved-msg">{savedMsg}</p>}
 
             <div className="profile-actions-row">
-              <button
-                type="button"
+              <ActionButton
                 className="btn-secondary profile-signout-btn"
-                onClick={async () => {
-                  await signOut();
-                  onClose();
+                confirm={{
+                  title: 'Sign out?',
+                  message: 'You can sign back in anytime.',
+                  confirmLabel: 'Sign out',
+                  variant: 'red',
+                }}
+                onAction={() => {
+                  void signOut().then(() => onClose());
                 }}
               >
                 Sign out
-              </button>
+              </ActionButton>
               <button type="submit" className="btn-play profile-save-btn" disabled={busy || uploading}>
                 {busy ? 'Saving...' : 'Save'}
               </button>

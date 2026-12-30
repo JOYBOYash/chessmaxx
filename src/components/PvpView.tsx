@@ -761,10 +761,19 @@ export const PvpView: React.FC<PvpViewProps> = ({
     return (
       <div className="app-stage pvp-lobby-stage">
         {/* Back button sits cleanly outside the card so the menu stays uncrowded */}
-        <button
-          type="button"
+        <ActionButton
           className="pvp-back-floating"
-          onClick={room ? handleLeaveRoom : handleExitToMenu}
+          confirm={
+            room
+              ? {
+                  title: 'Leave room?',
+                  message: 'This code stops working once you leave.',
+                  confirmLabel: 'Leave',
+                  variant: 'red',
+                }
+              : undefined
+          }
+          onAction={room ? handleLeaveRoom : handleExitToMenu}
           aria-label={room ? 'Back to lobby' : 'Back to menu'}
           title={room ? 'Back' : 'Menu'}
         >
@@ -772,7 +781,7 @@ export const PvpView: React.FC<PvpViewProps> = ({
             <polyline points="15 18 9 12 15 6" />
           </svg>
           <span>{room ? 'Back' : 'Menu'}</span>
-        </button>
+        </ActionButton>
 
         {/* Same centered isometric non-zoomable 3D board + clean Board & Set arrow switchers below */}
         <section className="board-column pvp-board-col" aria-label="Chess board preview">
