@@ -157,17 +157,17 @@ export function buildThemeProps(themeId: ThemeId, palette: OrthoThemeColors): Th
     addMesh(new THREE.BoxGeometry(0.115, 0.17, 0.082), slate, 0, 0.9, 0, g);
     addMesh(new THREE.BoxGeometry(0.06, 0.11, 0.09), gold, 0, 0.9, 0, g);
 
-    // Lower dark lintel (shimaki) + gently upturned curved top beam (kasagi)
-    addMesh(new THREE.BoxGeometry(1.02, 0.068, 0.115), slate, 0, 1.0, 0, g, true);
-    addMesh(new THREE.BoxGeometry(1.06, 0.082, 0.145), vermilion, 0, 1.07, 0, g, true);
-    addMesh(new THREE.BoxGeometry(1.08, 0.032, 0.16), slate, 0, 1.12, 0, g);
+    // Lower dark lintel (shimaki) + gently upturned curved top beam (kasagi) with clean gaps (zero Z-fighting)
+    addMesh(new THREE.BoxGeometry(1.02, 0.064, 0.115), slate, 0, 0.99, 0, g, true);
+    addMesh(new THREE.BoxGeometry(1.06, 0.076, 0.145), vermilion, 0, 1.064, 0, g, true);
+    addMesh(new THREE.BoxGeometry(1.08, 0.028, 0.16), slate, 0, 1.12, 0, g);
 
-    // Curved upturned outer wing tips on kasagi for unmistakable Shinto silhouette
+    // Curved upturned outer wing tips cleanly joined past kasagi ends
     for (const s of [-1, 1]) {
-      const tip = addMesh(new THREE.BoxGeometry(0.24, 0.08, 0.142), vermilion, s * 0.6, 1.11, 0, g);
-      tip.rotation.z = s * 0.25;
-      const tipCap = addMesh(new THREE.BoxGeometry(0.25, 0.032, 0.158), slate, s * 0.6, 1.16, 0, g);
-      tipCap.rotation.z = s * 0.25;
+      const tip = addMesh(new THREE.BoxGeometry(0.22, 0.072, 0.138), vermilion, s * 0.635, 1.095, 0, g);
+      tip.rotation.z = s * 0.26;
+      const tipCap = addMesh(new THREE.BoxGeometry(0.23, 0.028, 0.152), slate, s * 0.635, 1.148, 0, g);
+      tipCap.rotation.z = s * 0.26;
     }
 
     group.add(g);
@@ -335,37 +335,99 @@ export function buildThemeProps(themeId: ThemeId, palette: OrthoThemeColors): Th
       break;
     }
 
-    // ── 4. Manga: Crossed Swords Plunged Into Stone Pedestals + Subtle Ink Gusts ──
+    // ── 4. Manga: Sculpted Monochrome Oni Masks + Origami Crystal Spires + Ink Gusts ──
     case 'manga': {
       weatherMode = 'ink';
-      const bladeW = makeStd('#f4f6fa', 0.36, 0.45);
-      const bladeB = makeStd('#161922', 0.4, 0.38);
-      const grip = makeStd('#232730', 0.72, 0.08);
-      const guard = makeStd('#cbd5e1', 0.42, 0.4);
+      const bladeW = makeStd('#f4f6fa', 0.56, 0.12);
+      const bladeB = makeStd('#161922', 0.58, 0.16);
+      const slateMid = makeStd('#3b4252', 0.62, 0.15);
+      const glintW = makeGlow('#f8fafc', 1);
+      const glintB = makeGlow('#090b10', 1);
 
-      const addCrossedSwords = (side: -1 | 1) => {
+      const addOniMask = (side: -1 | 1) => {
+        // White porcelain Oni facing White side, Jet-ink Oni facing Black side!
+        const isLightMask = side < 0;
+        const shell = isLightMask ? bladeW : bladeB;
+        const accent = isLightMask ? bladeB : bladeW;
+        const eyeGlow = isLightMask ? glintW : glintW;
+
         const g = new THREE.Group();
         g.position.set(side * WING_X, WING_TOP_Y + 0.14, 0);
         g.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
 
-        addMesh(new THREE.BoxGeometry(0.68, 0.24, 0.44), bladeB, 0, 0.12, 0, g, true);
+        // Clean carved stand plinth & rear riser post
+        addMesh(new THREE.BoxGeometry(0.66, 0.12, 0.44), bladeB, 0, 0.06, 0, g, true);
+        addMesh(new THREE.BoxGeometry(0.11, 0.44, 0.09), slateMid, 0, 0.34, -0.09, g, true);
 
-        for (const [tilt, mat] of [[-0.48, bladeW], [0.48, bladeB]] as Array<[number, THREE.Material]>) {
-          const s = new THREE.Group();
-          s.position.set(0, 0.16, tilt < 0 ? 0.04 : -0.04);
-          s.rotation.z = tilt;
-          addMesh(new THREE.BoxGeometry(0.11, 1.05, 0.04), mat, 0, 0.56, 0, s, true);
-          addMesh(new THREE.BoxGeometry(0.38, 0.075, 0.09), guard, 0, 1.06, 0, s);
-          addMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 8), grip, 0, 1.25, 0, s);
-          addMesh(new THREE.SphereGeometry(0.068, 8, 6), guard, 0, 1.44, 0, s);
-          g.add(s);
+        const m = new THREE.Group();
+        m.position.set(0, 0.68, 0.03);
+        m.rotation.x = -0.14;
+
+        // Sculpted layered Oni face planes (broad fierce brow + tapered jaw + side ear crests)
+        addMesh(new THREE.BoxGeometry(0.56, 0.48, 0.22), shell, 0, 0.06, 0, m, true);
+        addMesh(new THREE.BoxGeometry(0.42, 0.24, 0.2), shell, 0, -0.22, 0.01, m, true);
+        addMesh(new THREE.BoxGeometry(0.64, 0.12, 0.18), accent, 0, 0.25, 0.04, m);
+
+        // Side ear fins / fierce flared cheek crests
+        for (const s of [-1, 1]) {
+          const ear = addMesh(new THREE.BoxGeometry(0.11, 0.26, 0.12), accent, s * 0.32, 0.04, -0.02, m);
+          ear.rotation.z = s * -0.24;
+          const cheek = addMesh(new THREE.BoxGeometry(0.09, 0.18, 0.06), accent, s * 0.22, -0.08, 0.12, m);
+          cheek.rotation.z = s * 0.35;
         }
+
+        // Forehead crest mark
+        addMesh(new THREE.OctahedronGeometry(0.065, 0), accent, 0, 0.16, 0.13, m);
+
+        // Fierce slanted brow ridges + dark recessed sockets + stark pinpoint eye glints
+        for (const s of [-1, 1]) {
+          const brow = addMesh(new THREE.BoxGeometry(0.21, 0.055, 0.08), accent, s * 0.145, 0.11, 0.145, m);
+          brow.rotation.z = s * 0.32;
+          const socket = addMesh(new THREE.BoxGeometry(0.145, 0.075, 0.05), glintB, s * 0.13, 0.035, 0.125, m);
+          socket.rotation.z = s * 0.18;
+          addMesh(new THREE.SphereGeometry(0.028, 8, 6), eyeGlow, s * 0.125, 0.035, 0.16, m);
+        }
+
+        // Broad sculpted Oni nose bridge
+        addMesh(new THREE.BoxGeometry(0.11, 0.12, 0.09), accent, 0, -0.06, 0.14, m);
+
+        // Wide snarling mouth recess + 4 sharp contrasting tusks/fangs!
+        addMesh(new THREE.BoxGeometry(0.32, 0.11, 0.06), isLightMask ? glintB : slateMid, 0, -0.21, 0.125, m);
+        for (const [fx, fy, up] of [
+          [-0.12, -0.21, true],
+          [0.12, -0.21, true],
+          [-0.055, -0.17, false],
+          [0.055, -0.17, false],
+        ] as Array<[number, number, boolean]>) {
+          const fang = addMesh(
+            new THREE.ConeGeometry(up ? 0.034 : 0.024, up ? 0.12 : 0.075, 5),
+            bladeW,
+            fx,
+            fy,
+            0.16,
+            m,
+          );
+          if (!up) fang.rotation.x = Math.PI;
+          else fang.rotation.z = fx < 0 ? 0.18 : -0.18;
+        }
+
+        // Twin fierce swept demon horns curving upward from the forehead!
+        for (const s of [-1, 1]) {
+          const hBase = addMesh(new THREE.ConeGeometry(0.088, 0.28, 7), accent, s * 0.19, 0.42, 0.02, m);
+          hBase.rotation.z = s * -0.28;
+          hBase.rotation.x = 0.16;
+          const hTip = addMesh(new THREE.ConeGeometry(0.048, 0.22, 7), shell, s * 0.26, 0.62, 0.05, m);
+          hTip.rotation.z = s * -0.12;
+          hTip.rotation.x = 0.26;
+        }
+
+        g.add(m);
         group.add(g);
       };
 
       for (const side of [-1, 1] as const) {
         addWingPedestal(side);
-        addCrossedSwords(side);
+        addOniMask(side);
       }
       for (const [cx, cz] of [[-5.06, -5.06], [5.06, 5.06]] as Array<[number, number]>) {
         const sp1 = addMesh(new THREE.ConeGeometry(0.26, 1.08, 4), bladeB, cx, 0.54, cz, group, true);

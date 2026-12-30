@@ -342,30 +342,41 @@ function addHelicalRibs(
   bodyMat: THREE.Material,
   coreMat: THREE.Material,
 ) {
+  // Inset core both vertically and radially so caps/chords never Z-fight with rings or spiral ribs!
+  const yCore0 = y0 + 0.055;
+  const yCore1 = y0 + height - 0.055;
+  const coreH = Math.max(0.08, yCore1 - yCore0);
   addPart(
     parent,
     new THREE.LatheGeometry(
-      lathe([[0.01, y0], [rBot * 0.72, y0], [rMid * 0.66, y0 + height * 0.55], [rTop * 0.68, y0 + height], [0.01, y0 + height]]),
-      14,
+      lathe([
+        [0.01, yCore0],
+        [Math.max(0.04, rBot * 0.62), yCore0],
+        [Math.max(0.04, rMid * 0.54), yCore0 + coreH * 0.52],
+        [Math.max(0.04, rTop * 0.56), yCore1],
+        [0.01, yCore1],
+      ]),
+      24,
     ),
     coreMat,
     false,
   );
-  const bRing = addPart(parent, new THREE.CylinderGeometry(rBot, rBot * 1.04, 0.07, 18), bodyMat, true);
-  bRing.position.y = y0 + 0.035;
-  const tRing = addPart(parent, new THREE.CylinderGeometry(rTop, rTop, 0.07, 18), bodyMat, false);
-  tRing.position.y = y0 + height - 0.035;
+  // Slight vertical offset from plinth cap & upper piece collars to prevent coplanar flickering
+  const bRing = addPart(parent, new THREE.CylinderGeometry(rBot, rBot * 1.04, 0.064, 22), bodyMat, true);
+  bRing.position.y = y0 + 0.04;
+  const tRing = addPart(parent, new THREE.CylinderGeometry(rTop, rTop, 0.062, 22), bodyMat, false);
+  tRing.position.y = y0 + height - 0.036;
 
   for (let i = 0; i < ribCount; i++) {
     const startAng = (i / ribCount) * Math.PI * 2;
     const pts: THREE.Vector3[] = [];
-    for (let s = 0; s <= 8; s++) {
-      const t = s / 8;
-      const r = (1 - t) * (1 - t) * rBot + 2 * (1 - t) * t * rMid + t * t * rTop;
+    for (let s = 0; s <= 12; s++) {
+      const t = s / 12;
+      const r = ((1 - t) * (1 - t) * rBot + 2 * (1 - t) * t * rMid + t * t * rTop) * 1.02;
       const a = startAng + t * turns * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, y0 + t * height, Math.sin(a) * r));
+      pts.push(new THREE.Vector3(Math.cos(a) * r, y0 + 0.036 + t * (height - 0.072), Math.sin(a) * r));
     }
-    addPart(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, ribRadius, 6, false), bodyMat, i < 3);
+    addPart(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, ribRadius * 1.06, 8, false), bodyMat, i < 3);
   }
 }
 
@@ -378,20 +389,21 @@ function addHelicalOnionDome(
   bodyMat: THREE.Material,
   coreMat: THREE.Material,
 ) {
-  const inner = addPart(parent, new THREE.SphereGeometry(maxR * 0.62, 12, 10), coreMat, false);
-  inner.scale.set(1, height / (maxR * 1.3), 1);
+  // Recessed smooth inner dome so curved ribs wrap cleanly outside with zero Z-fighting
+  const inner = addPart(parent, new THREE.SphereGeometry(maxR * 0.52, 18, 14), coreMat, false);
+  inner.scale.set(1, height / (maxR * 1.45), 1);
   inner.position.y = yBase + height * 0.48;
 
   for (let i = 0; i < ribCount; i++) {
     const startAng = (i / ribCount) * Math.PI * 2;
     const pts: THREE.Vector3[] = [];
-    for (let s = 0; s <= 7; s++) {
-      const t = s / 7;
-      const r = Math.sin(t * Math.PI) * maxR + (1 - t) * maxR * 0.35;
+    for (let s = 0; s <= 10; s++) {
+      const t = s / 10;
+      const r = Math.sin(t * Math.PI) * maxR * 1.04 + (1 - t) * maxR * 0.34;
       const a = startAng + t * 1.1;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, yBase + t * height, Math.sin(a) * r));
+      pts.push(new THREE.Vector3(Math.cos(a) * r, yBase + 0.012 + t * (height - 0.024), Math.sin(a) * r));
     }
-    addPart(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.032, 6, false), bodyMat, false);
+    addPart(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.036, 8, false), bodyMat, false);
   }
 }
 
@@ -761,13 +773,13 @@ export function buildOrthoPiece3D(
       }
       case 'r': {
         addHelicalRibs(root, y0, 0.84, 0.3, 0.21, 0.27, 0.45, 7, 0.04, body, accent);
-        const cap = addPart(root, new THREE.CylinderGeometry(0.28, 0.28, 0.12, 18), body, true, undefined, 1.03, edge);
-        cap.position.y = y0 + 0.9;
+        const cap = addPart(root, new THREE.CylinderGeometry(0.28, 0.28, 0.12, 22), body, true, undefined, 1.03, edge);
+        cap.position.y = y0 + 0.908;
         break;
       }
       case 'n': {
         addHelicalRibs(root, y0, 0.28, 0.28, 0.25, 0.24, 0.35, 6, 0.036, body, accent);
-        buildStauntonKnight(root, body, shade, accent, undefined, y0 + 0.14, 'faceted', mats);
+        buildStauntonKnight(root, body, shade, accent, undefined, y0 + 0.148, 'faceted', mats);
         break;
       }
       case 'b': {

@@ -211,8 +211,8 @@ export class OrthoBoardEngine {
       (this.camFrustum * aspect) / 2,
       this.camFrustum / 2,
       -this.camFrustum / 2,
-      0.1,
-      90,
+      4,
+      58,
     );
 
     this.renderer = new THREE.WebGLRenderer({
@@ -273,6 +273,7 @@ export class OrthoBoardEngine {
     this.keyLight.shadow.camera.top = d;
     this.keyLight.shadow.camera.bottom = -d;
     this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.normalBias = 0.025;
     this.keyLight.shadow.radius = 2.6;
     this.scene.add(this.keyLight);
 
