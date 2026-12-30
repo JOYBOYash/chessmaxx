@@ -7,8 +7,8 @@ Single source of truth for the visual language, interaction rules, chess engine 
 ## 1. Brand & Identity
 - **Official name**: `Chess Maxx` (always two `x`s).
 - **Wordmark**: `Chess Ma` followed by the inline `<FaintedXX />` vector (two tilted rounded `× ×` eyes with a tiny wavy fainted mouth underneath).
-- **Logo mark**: Symmetrical floating 3-point crown cradling a pawn head (`public/logo_chessmaxx.svg` white, `public/logo_chessmaxx_green.svg` green).
-  - **Main menu**: White mark centered inside the `72×72` green 3D rounded square badge (`.brand-badge`).
+- **Logo mark**: Minimal geometric 3-point crown with a floating pawn-head orb above the center peak (`public/logo_chessmaxx.svg`).
+  - **Main menu**: White mark centered inside the `72×72` theme-accented rounded square badge (`.brand-badge`), darkened to ink via `filter: brightness(0.08)` on **Manga**.
   - **In-game header**: Green mark sitting **freely without a box** beside the `22px` title, sized to match text height (`24×24`).
 - **Copy rule**: Never use em dashes (`—`) anywhere in UI copy, tooltips, dialogs, or docs.
 

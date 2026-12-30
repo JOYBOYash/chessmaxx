@@ -27,6 +27,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [iconMenuOpen, setIconMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -35,6 +36,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setName(profile?.displayName ?? '');
     setHandle(profile?.handle ?? '');
     setAvatarUrl(profile?.avatarUrl ?? null);
+    setIconMenuOpen(false);
     setError(null);
     setSavedMsg(null);
   }, [open, profile]);
@@ -42,13 +44,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (iconMenuOpen) {
+          setIconMenuOpen(false);
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, iconMenuOpen, onClose]);
 
   if (!open) return null;
+
+  const selectedDefault = DEFAULT_AVATARS.find((av) => av.url === avatarUrl) ?? null;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -185,31 +195,83 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
             <div className="pvp-field">
               <div className="pvp-label-row">
-                <span className="pvp-label">Pick a photo</span>
+                <span className="pvp-label">Default icons</span>
                 <span className="pvp-name-hint">10 icons or upload</span>
               </div>
-              <div className="profile-default-grid" role="radiogroup" aria-label="Default profile pictures">
-                {DEFAULT_AVATARS.map((av) => {
-                  const selected = avatarUrl === av.url;
-                  return (
-                    <button
-                      key={av.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      aria-label={av.label}
-                      title={av.label}
-                      className={`profile-default-btn${selected ? ' is-selected' : ''}`}
-                      onClick={() => {
-                        setAvatarUrl(av.url);
-                        setError(null);
-                        setSavedMsg(null);
-                      }}
-                    >
-                      <img src={av.url} alt="" className="profile-default-img" draggable={false} />
-                    </button>
-                  );
-                })}
+              <div className="profile-icon-dropdown">
+                <button
+                  type="button"
+                  className={`profile-icon-trigger${iconMenuOpen ? ' is-open' : ''}`}
+                  aria-expanded={iconMenuOpen}
+                  aria-controls="profile-default-icon-panel"
+                  onClick={() => setIconMenuOpen((v) => !v)}
+                >
+                  <span className="profile-icon-trigger-left">
+                    {selectedDefault ? (
+                      <img
+                        src={selectedDefault.url}
+                        alt=""
+                        className="profile-icon-trigger-thumb"
+                        draggable={false}
+                      />
+                    ) : (
+                      <img
+                        src={DEFAULT_AVATARS[0].url}
+                        alt=""
+                        className="profile-icon-trigger-thumb"
+                        draggable={false}
+                      />
+                    )}
+                    <span className="profile-icon-trigger-text">
+                      {selectedDefault ? selectedDefault.label : 'Choose a default icon'}
+                    </span>
+                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className={`profile-icon-chevron${iconMenuOpen ? ' is-open' : ''}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+                {iconMenuOpen && (
+                  <div
+                    id="profile-default-icon-panel"
+                    className="profile-default-panel"
+                    role="radiogroup"
+                    aria-label="Default profile pictures"
+                  >
+                    <div className="profile-default-grid">
+                      {DEFAULT_AVATARS.map((av) => {
+                        const selected = avatarUrl === av.url;
+                        return (
+                          <button
+                            key={av.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            aria-label={av.label}
+                            title={av.label}
+                            className={`profile-default-btn${selected ? ' is-selected' : ''}`}
+                            onClick={() => {
+                              setAvatarUrl(av.url);
+                              setIconMenuOpen(false);
+                              setError(null);
+                              setSavedMsg(null);
+                            }}
+                          >
+                            <img src={av.url} alt="" className="profile-default-img" draggable={false} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
