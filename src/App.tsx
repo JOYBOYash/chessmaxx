@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import { Ortho3DBoard } from './components/Ortho3DBoard';
 import type { CameraAngleMode, OrthoBoardPiece } from './three/OrthoBoardEngine';
@@ -1704,6 +1705,7 @@ export default function App() {
         />
       )}
     </main>
+    <Analytics />
     </PieceSetProvider>
   );
 }
